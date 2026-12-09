@@ -1,0 +1,72 @@
+@use "@css/base/_color" as color;
+
+button {
+    --button-color: #{color.$solid-black};
+    --button-background-color: #{color.$solid-white};
+    --button-font-size: 20px;
+
+    min-width: fit-content;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 15px 15px;
+    color: var(--button-color);
+    background-color: var(--button-background-color);
+    box-shadow: 0 4px 10px #0000000d;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: var(--button-font-size);
+    cursor: pointer;
+    transition: 0.4s cubic-bezier(0, 0.35, 0.5, 1);
+    transition-property: background-color, box-shadow;
+}
+
+button:hover:not(button:disabled) {
+    filter: brightness(0.99);
+    transition: none;
+}
+
+button:active:not(button:disabled) {
+    filter: brightness(0.98);
+    box-shadow: none;
+}
+
+button:disabled {
+    box-shadow: none;
+    cursor: not-allowed;
+    color: color.$solid-deepgray;
+    background-color: color.$solid-shallowgray;
+}
+
+button.large {
+    --button-font-size: 16px;
+
+    min-width: 300px;
+    padding: 15px 15px;
+    box-shadow: 0 3px 8px #0000000d;
+}
+
+button.small {
+    --button-font-size: 14px;
+
+    padding: 5px 10px;
+    box-shadow: 0 2px 7px #0000000d;
+}
+
+button.shadow-none {
+    box-shadow: none;
+}
+
+button.p-fit {
+    padding: 0;
+}
+
+button.is-green {
+    --button-background-color: #{color.$pastel-green};
+    --button-color: #{color.$solid-white};
+}
+
+button.is-red {
+    --button-background-color: #{color.$pastel-red};
+    --button-color: #{color.$solid-white};
+}

@@ -1,0 +1,12 @@
+textarea {
+    width: 100%;
+    padding: 10px 10px;
+    border: 1px solid #dddddd;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+textarea:focus {
+    outline: none;
+    border: 1px solid #aaaaaa;
+}

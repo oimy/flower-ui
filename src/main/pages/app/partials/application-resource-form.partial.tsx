@@ -1,0 +1,473 @@
+import type { Container, Environment, Label, Project, Service, Volume, VolumeMount } from '@apis/app/application.model';
+import { type FormEvent } from 'react';
+
+export type ResourceFormKind =
+    | 'project'
+    | 'deployment'
+    | 'container'
+    | 'service'
+    | 'volume'
+    | 'environment'
+    | 'label'
+    | 'volume-mount';
+
+export interface ResourceFormInitial {
+    project?: Project;
+    replicaCount?: number;
+    container?: Container;
+    service?: Service;
+    volume?: Volume;
+    environment?: Environment;
+    label?: Label;
+    volumeMount?: VolumeMount;
+}
+
+interface ApplicationResourceFormProps {
+    kind: ResourceFormKind;
+    initial?: ResourceFormInitial;
+    containers: Container[];
+    volumes: Volume[];
+    isSaving: boolean;
+    onCancel: () => void;
+    onSubmit: (formData: FormData) => void;
+}
+
+const FIELD_STYLE =
+    'mt-1.5 w-full rounded-xl border border-[#dfe7da] bg-white px-3 py-2.5 text-sm text-[#374234] outline-none transition focus:border-[#8da47e] focus:ring-4 focus:ring-[#e8efe2]';
+const LABEL_STYLE = 'block mt-1 text-xs font-semibold text-[#687463]';
+
+function linesToText(lines: string[] | undefined): string {
+    return lines?.join('\n') ?? '';
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : {};
+}
+
+function getNestedValue(map: Record<string, unknown> | undefined, ...keys: string[]): unknown {
+    let current: unknown = map;
+    for (const key of keys) {
+        current = asRecord(current)[key];
+    }
+    return current;
+}
+
+function getNestedText(map: Record<string, unknown> | undefined, ...keys: string[]): string {
+    const value = getNestedValue(map, ...keys);
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
+function getContainerPorts(map: Record<string, unknown> | undefined): string {
+    const ports = getNestedValue(map, 'ports');
+    if (!Array.isArray(ports)) return '';
+    return ports
+        .map((port) => asRecord(port).containerPort)
+        .filter((port): port is number => typeof port === 'number')
+        .join('\n');
+}
+
+export default function ApplicationResourceForm({
+    kind,
+    initial,
+    containers,
+    volumes,
+    isSaving,
+    onCancel,
+    onSubmit,
+}: ApplicationResourceFormProps) {
+    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        onSubmit(new FormData(event.currentTarget));
+    };
+
+    return (
+        <form onSubmit={handleSubmit} className="space-y-4">
+            {kind === 'project' && (
+                <>
+                    <Field label="프로젝트 이름" name="name" defaultValue={initial?.project?.name} required />
+                    <Field label="브랜치" name="branch" defaultValue={initial?.project?.branch} required />
+                    <Field
+                        label="Dockerfile 경로"
+                        name="dockerfilePath"
+                        defaultValue={initial?.project?.dockerfilePath}
+                        required
+                    />
+                </>
+            )}
+
+            {kind === 'deployment' && (
+                <Field
+                    label="복제본 수"
+                    name="replicaCount"
+                    type="number"
+                    min={1}
+                    defaultValue={initial?.replicaCount ?? 1}
+                    required
+                />
+            )}
+
+            {kind === 'container' && (
+                <>
+                    {!initial?.container && <Field label="컨테이너 이름" name="name" required />}
+                    <Field label="이미지" name="image" defaultValue={initial?.container?.image} required />
+                    <TextAreaField
+                        label="시작 명령어 (줄마다 하나씩)"
+                        name="entrypoints"
+                        defaultValue={linesToText(initial?.container?.entrypoints)}
+                    />
+                    <TextAreaField
+                        label="인자 (줄마다 하나씩)"
+                        name="args"
+                        defaultValue={linesToText(initial?.container?.args)}
+                    />
+                    <fieldset className="space-y-1 rounded-2xl bg-[#f3f5f0] p-4">
+                        <p className="mb-2 text-sm font-bold text-[#53604e99]">리소스 요청 및 제한</p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <Field
+                                label="요청 CPU"
+                                name="resource.requests.cpu"
+                                defaultValue={getNestedText(initial?.container?.resourceMap, 'requests', 'cpu')}
+                                placeholder="50m"
+                            />
+                            <Field
+                                label="요청 메모리"
+                                name="resource.requests.memory"
+                                defaultValue={getNestedText(initial?.container?.resourceMap, 'requests', 'memory')}
+                                placeholder="64Mi"
+                            />
+                            <Field
+                                label="제한 CPU"
+                                name="resource.limits.cpu"
+                                defaultValue={getNestedText(initial?.container?.resourceMap, 'limits', 'cpu')}
+                                placeholder="200m"
+                            />
+                            <Field
+                                label="제한 메모리"
+                                name="resource.limits.memory"
+                                defaultValue={getNestedText(initial?.container?.resourceMap, 'limits', 'memory')}
+                                placeholder="128Mi"
+                            />
+                        </div>
+                        <p className="text-[11px] leading-5 text-[#899283]">
+                            CPU는 50m, 메모리는 64Mi처럼 Kubernetes 단위를 입력할 수 있습니다.
+                        </p>
+                    </fieldset>
+
+                    <fieldset className="space-y-4 rounded-2xl bg-[#f3f5f0] p-4">
+                        <p className="mb-2 text-sm font-bold text-[#53604e99]">헬스 프로브</p>
+                        {(['readinessProbe', 'livenessProbe'] as const).map((probeName) => (
+                            <div key={probeName} className="space-y-1">
+                                <h4 className="text-xs font-semibold text-[#687463]">
+                                    {probeName === 'readinessProbe' ? 'Readiness' : 'Liveness'}
+                                </h4>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <Field
+                                        label="HTTP 경로"
+                                        name={`probe.${probeName}.httpGet.path`}
+                                        defaultValue={getNestedText(
+                                            initial?.container?.probeMap,
+                                            probeName,
+                                            'httpGet',
+                                            'path',
+                                        )}
+                                        placeholder="/"
+                                    />
+                                    <Field
+                                        label="포트"
+                                        name={`probe.${probeName}.httpGet.port`}
+                                        type="number"
+                                        min={1}
+                                        defaultValue={getNestedText(
+                                            initial?.container?.probeMap,
+                                            probeName,
+                                            'httpGet',
+                                            'port',
+                                        )}
+                                        placeholder="80"
+                                    />
+                                    <Field
+                                        label="초기 지연 (초)"
+                                        name={`probe.${probeName}.initialDelaySeconds`}
+                                        type="number"
+                                        min={0}
+                                        defaultValue={getNestedText(
+                                            initial?.container?.probeMap,
+                                            probeName,
+                                            'initialDelaySeconds',
+                                        )}
+                                        placeholder={probeName === 'readinessProbe' ? '3' : '10'}
+                                    />
+                                    <Field
+                                        label="검사 주기 (초)"
+                                        name={`probe.${probeName}.periodSeconds`}
+                                        type="number"
+                                        min={1}
+                                        defaultValue={getNestedText(
+                                            initial?.container?.probeMap,
+                                            probeName,
+                                            'periodSeconds',
+                                        )}
+                                        placeholder={probeName === 'readinessProbe' ? '10' : '15'}
+                                    />
+                                </div>
+                            </div>
+                        ))}
+                    </fieldset>
+
+                    <fieldset className="space-y-3 rounded-2xl bg-[#f3f5f0] p-4">
+                        <p className="mb-2 text-sm font-bold text-[#53604e99]">정책 및 포트</p>
+                        <SelectField
+                            label="이미지 풀 정책"
+                            name="etc.imagePullPolicy"
+                            defaultValue={
+                                getNestedText(initial?.container?.etcMap, 'imagePullPolicy') || 'IfNotPresent'
+                            }
+                            options={[
+                                ['IfNotPresent', 'IfNotPresent'],
+                                ['Always', 'Always'],
+                                ['Never', 'Never'],
+                            ]}
+                        />
+                        <TextAreaField
+                            label="컨테이너 포트 (한 줄에 하나씩)"
+                            name="etc.ports"
+                            defaultValue={getContainerPorts(initial?.container?.etcMap)}
+                            placeholder={'80\n443'}
+                        />
+                    </fieldset>
+                </>
+            )}
+
+            {kind === 'service' && (
+                <>
+                    {!initial?.service && <Field label="서비스 이름" name="name" required />}
+                    <SelectField
+                        label="서비스 유형"
+                        name="serviceType"
+                        defaultValue={initial?.service?.serviceType ?? 'CLUSTER_IP'}
+                        options={[
+                            ['CLUSTER_IP', 'Cluster IP'],
+                            ['NODE_PORT', 'Node Port'],
+                            ['LOAD_BALANCER', 'Load Balancer'],
+                        ]}
+                    />
+                    <SelectField
+                        label="프로토콜"
+                        name="protocolType"
+                        defaultValue={initial?.service?.protocolType ?? 'TCP'}
+                        options={[['TCP', 'TCP']]}
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                        <Field
+                            label="포트"
+                            name="port"
+                            type="number"
+                            min={1}
+                            defaultValue={initial?.service?.port}
+                            required
+                        />
+                        <Field
+                            label="대상 포트"
+                            name="targetPort"
+                            type="number"
+                            min={1}
+                            defaultValue={initial?.service?.targetPort}
+                            required
+                        />
+                    </div>
+                    <Field
+                        label="Node 포트 (선택)"
+                        name="nodePort"
+                        type="number"
+                        min={1}
+                        defaultValue={initial?.service?.nodePort ?? ''}
+                    />
+                </>
+            )}
+
+            {kind === 'volume' && (
+                <>
+                    <Field label="볼륨 이름" name="name" defaultValue={initial?.volume?.name} required />
+                    <SelectField
+                        label="소스 유형"
+                        name="sourceType"
+                        defaultValue={initial?.volume?.sourceType ?? 'CONFIGMAP'}
+                        options={[
+                            ['CONFIGMAP', 'ConfigMap'],
+                            ['SECRET', 'Secret'],
+                        ]}
+                    />
+                    <Field label="소스 이름 또는 경로" name="source" defaultValue={initial?.volume?.source} required />
+                </>
+            )}
+
+            {kind === 'environment' && (
+                <>
+                    <Field label="변수 이름" name="name" defaultValue={initial?.environment?.name} required />
+                    <Field label="설명" name="label" defaultValue={initial?.environment?.label} />
+                    <Field label="값" name="value" defaultValue={initial?.environment?.value} required />
+                </>
+            )}
+
+            {kind === 'label' && (
+                <>
+                    <SelectField
+                        label="적용 위치"
+                        name="locationType"
+                        defaultValue={initial?.label?.locationType ?? 'DEPLOYMENT'}
+                        options={[
+                            ['DEPLOYMENT', 'Deployment'],
+                            ['SELECTOR', 'Selector'],
+                            ['TEMPLATE', 'Template'],
+                            ['SERVICE', 'Service'],
+                        ]}
+                    />
+                    <Field label="필드 (key)" name="field" defaultValue={initial?.label?.field} required />
+                    <Field label="값 (value)" name="value" defaultValue={initial?.label?.value} required />
+                </>
+            )}
+
+            {kind === 'volume-mount' && (
+                <>
+                    <SelectField
+                        label="볼륨"
+                        name="volumeSrl"
+                        defaultValue={initial?.volumeMount?.volumeSrl ?? volumes[0]?.srl}
+                        options={volumes.map((volume) => [String(volume.srl), volume.name])}
+                        required
+                    />
+                    <SelectField
+                        label="컨테이너"
+                        name="containerSrl"
+                        defaultValue={initial?.volumeMount?.containerSrl ?? containers[0]?.srl}
+                        options={containers.map((container) => [String(container.srl), container.name])}
+                        required
+                    />
+                    <Field
+                        label="컨테이너 내 마운트 경로"
+                        name="path"
+                        defaultValue={initial?.volumeMount?.path}
+                        placeholder="/app/config"
+                        required
+                    />
+                    {(volumes.length === 0 || containers.length === 0) && (
+                        <p className="text-xs leading-5 text-[#b07766]">
+                            마운트를 추가하려면 먼저 볼륨과 컨테이너를 등록해주세요.
+                        </p>
+                    )}
+                </>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-[#edf0e9] pt-4">
+                <button
+                    type="button"
+                    onClick={onCancel}
+                    className="rounded-full px-4 py-2.5 text-xs font-semibold text-[#788174] transition hover:bg-[#f1f4ee]"
+                >
+                    취소
+                </button>
+                <button
+                    type="submit"
+                    disabled={isSaving || (kind === 'volume-mount' && (!volumes.length || !containers.length))}
+                    className="rounded-full bg-[#6f8a61] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#5e7852] disabled:cursor-wait disabled:opacity-60"
+                >
+                    {isSaving ? '저장 중…' : initial ? '변경 내용 저장' : '자원 추가'}
+                </button>
+            </div>
+        </form>
+    );
+}
+
+function Field({
+    label,
+    name,
+    defaultValue,
+    required = false,
+    type = 'text',
+    min,
+    placeholder,
+}: {
+    label: string;
+    name: string;
+    defaultValue?: string | number;
+    required?: boolean;
+    type?: string;
+    min?: number;
+    placeholder?: string;
+}) {
+    return (
+        <label className={LABEL_STYLE}>
+            {label}
+            <input
+                name={name}
+                type={type}
+                min={min}
+                defaultValue={defaultValue}
+                required={required}
+                placeholder={placeholder}
+                className={FIELD_STYLE}
+            />
+        </label>
+    );
+}
+
+function TextAreaField({
+    label,
+    name,
+    defaultValue,
+    required = false,
+    placeholder,
+}: {
+    label: string;
+    name: string;
+    defaultValue: string;
+    required?: boolean;
+    placeholder?: string;
+}) {
+    return (
+        <label className={LABEL_STYLE}>
+            {label}
+            <textarea
+                name={name}
+                rows={3}
+                defaultValue={defaultValue}
+                required={required}
+                placeholder={placeholder}
+                className={`${FIELD_STYLE} resize-y font-mono text-xs`}
+            />
+        </label>
+    );
+}
+
+function SelectField({
+    label,
+    name,
+    defaultValue,
+    options,
+    required = false,
+}: {
+    label: string;
+    name: string;
+    defaultValue?: string | number;
+    options: string[][];
+    required?: boolean;
+}) {
+    return (
+        <label className={LABEL_STYLE}>
+            {label}
+            <select name={name} defaultValue={defaultValue} required={required} className={FIELD_STYLE}>
+                {options.length === 0 ? (
+                    <option value="">선택 가능한 항목 없음</option>
+                ) : (
+                    options.map(([value, name]) => (
+                        <option key={value} value={value}>
+                            {name}
+                        </option>
+                    ))
+                )}
+            </select>
+        </label>
+    );
+}

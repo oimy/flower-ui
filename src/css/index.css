@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+
+@theme {
+    --animate-menu-pop: menu-pop 0.7s cubic-bezier(0.075, 0.82, 0.165, 1) forwards;
+    --animate-logo-rotate: logo-rotate 6s cubic-bezier(0.4, 0, 0.55, 1) forwards;
+    --animate-shake: shake 3s cubic-bezier(0, 0.5, 0.5, 1) infinite;
+    --animate-toast-enter: toast-enter 300ms ease-out;
+    --animate-toast-progress: toast-progress 1s cubic-bezier(0, 0.35, 0.5, 1) forwards;
+    --animate-sidebar-fade: sidebar-fade-in 160ms ease-out;
+    --animate-sidebar-slide: sidebar-slide-in 220ms ease-out;
+    @keyframes menu-pop {
+        0% {
+            transform: scale(1);
+            filter: drop-shadow(0 0 0 rgb(0 0 0 / 0));
+        }
+        100% {
+            transform: scale(1.5);
+            filter: drop-shadow(0 6px 2px rgb(0 0 0 / 30%));
+        }
+    }
+
+    @keyframes logo-rotate {
+        0% {
+            opacity: 0;
+        }
+        20% {
+            opacity: 1;
+        }
+        30% {
+            filter: drop-shadow(0 4px 100px rgb(255 246 72 / 50%));
+            transform: rotate(0deg);
+        }
+        40% {
+            transform: rotate(-15deg);
+        }
+        80% {
+            filter: drop-shadow(0 4px 0 rgb(255 246 72 / 0%));
+            transform: rotate(375deg);
+        }
+        100% {
+            transform: rotate(360deg);
+            opacity: 1;
+        }
+    }
+
+    @keyframes shake {
+        0%,
+        100% {
+            transform: translate(0);
+            rotate: 0deg;
+        }
+        20% {
+            transform: translate(-10px, 0);
+            rotate: -5deg;
+        }
+        40% {
+            transform: translate(10px, 0);
+            rotate: 5deg;
+        }
+        60% {
+            transform: translate(-5px, 0);
+            rotate: -2deg;
+        }
+        80% {
+            transform: translate(5px, 0);
+            rotate: 2deg;
+        }
+    }
+
+    @keyframes toast-enter {
+        from {
+            opacity: 0;
+            transform: translateY(1rem);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes toast-progress {
+        to {
+            transform: scaleX(0);
+        }
+    }
+
+    @keyframes sidebar-fade-in {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+
+    @keyframes sidebar-slide-in {
+        from {
+            transform: translateX(24px);
+        }
+        to {
+            transform: translateX(0);
+        }
+    }
+
+}
+
+:root {
+    --sans: 'Noto Sans', 'Noto Sans KR', system-ui, 'Segoe UI', Roboto;
+    --sans-letter-space: -0.7px;
+    --sans-light-weight: 400;
+    --color: #333333;
+    --background-color: #ffffff;
+
+    font-size: 14px;
+    font-family: var(--sans), sans-serif;
+    font-optical-sizing: auto;
+    font-weight: var(--sans-light-weight);
+    font-style: normal;
+    font-variation-settings: 'wdth' 100;
+    letter-spacing: var(--sans-letter-space);
+
+    color-scheme: light dark;
+    color: var(--color);
+    background-color: var(--background-color);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+pre {
+    font-family: 'JetBrains Mono', 'Noto Sans', 'Noto Sans KR', system-ui, 'Segoe UI', Roboto;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --color: #ffffff;
+        --background-color: #333333;
+    }
+}
+
+html,
+body,
+#root,
+main {
+    height: 100%;
+}
+
+#root {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
