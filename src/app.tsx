@@ -11,6 +11,7 @@ function App() {
         <>
             <BrowserRouter>
                 <Routes>
+                    <Route path="/hello" element={<span>hello, flower!</span>} />
                     <Route
                         path="/auth/signin"
                         element={
