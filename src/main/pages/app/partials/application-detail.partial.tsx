@@ -1,38 +1,47 @@
+import { ApplicationFetch } from '@apis/app/application.model';
 import {
     deleteApplicationContainer,
     deleteApplicationEnvironment,
     deleteApplicationLabel,
     deleteApplicationService,
     deleteApplicationVolume,
+    deleteSecretStorage,
+    deleteVolumeMount,
+    getSecretStorages,
     modifyApplicationContainer,
     modifyApplicationDeployment,
     modifyApplicationProject,
     modifyApplicationService,
+    postSecretStorage,
     saveApplicationContainer,
     saveApplicationEnvironment,
     saveApplicationLabel,
     saveApplicationService,
     saveApplicationVolume,
     saveVolumeMount,
-} from '@apis/app/application-resource.api';
+} from '@apis/app/resource.api';
 import type {
-    ApplicationFetch,
     Container,
     ContainerModify,
     ContainerSave,
     DeploymentModify,
     EnvironmentSave,
+    ImagePullPolicy,
     LabelLocationType,
     LabelSave,
     ProjectModify,
+    SecretFormType,
+    SecretStorage,
+    SecretStorageSave,
     ServiceModify,
     ServiceSave,
     ServiceType,
     VolumeMountSave,
     VolumeSave,
     VolumeSourceType,
-} from '@apis/app/application.model';
+} from '@apis/app/resource.model';
 import { useToast } from '@components/toast';
+import useRequest from '@hooks/use-request';
 import { ArrowLeft, Box, GitBranch, Layers3, Network, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import ApplicationResourceForm, {
@@ -52,7 +61,8 @@ type ResourceTab =
     | 'deployment-containers'
     | 'services'
     | 'volumes-mounts'
-    | 'environments-labels';
+    | 'environments-labels'
+    | 'secret-storages';
 
 interface ResourceTabOption {
     id: ResourceTab;
@@ -71,6 +81,7 @@ const RESOURCE_TABS: ResourceTabOption[] = [
     { id: 'services', label: '서비스' },
     { id: 'volumes-mounts', label: '볼륨 · 마운트' },
     { id: 'environments-labels', label: '환경 변수 · 레이블' },
+    { id: 'secret-storages', label: '시크릿 저장소' },
 ];
 
 function getErrorMessage(error: unknown): string {
@@ -79,6 +90,52 @@ function getErrorMessage(error: unknown): string {
 
 function getText(formData: FormData, key: string): string {
     return String(formData.get(key) ?? '').trim();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function getJsonRecord(formData: FormData, key: string): Record<string, unknown> {
+    const jsonText = getText(formData, key);
+    if (!jsonText) return {};
+
+    let parsedValue: unknown;
+    try {
+        parsedValue = JSON.parse(jsonText);
+    } catch {
+        throw new Error('추가 설정에는 유효한 JSON 객체를 입력해주세요.');
+    }
+
+    if (!isRecord(parsedValue)) {
+        throw new Error('추가 설정은 JSON 객체 형식이어야 합니다.');
+    }
+    return parsedValue;
+}
+
+function getNonNegativeInteger(formData: FormData, key: string): number {
+    const value = getText(formData, key);
+    const parsedNumber = Number(value);
+    if (!value || !Number.isInteger(parsedNumber) || parsedNumber < 0) {
+        throw new Error(`${key}에는 0 이상의 정수를 입력해주세요.`);
+    }
+    return parsedNumber;
+}
+
+function getRollingUpdateEnabled(formData: FormData): boolean {
+    const value = getText(formData, 'rollingUpdateEnabled');
+    if (value === 'enabled') return true;
+    if (value === 'disabled') return false;
+    throw new Error('RollingUpdate 전략 활성화 여부를 선택해주세요.');
+}
+
+function getSecretFormType(value: string): SecretFormType {
+    if (value === 'JSON' || value === 'YAML' || value === 'KEY_VALUE') return value;
+    throw new Error('올바른 시크릿 저장소 파일 형식을 선택해주세요.');
+}
+
+function normalizeSecretStorages(value: SecretStorage | SecretStorage[]): SecretStorage[] {
+    return Array.isArray(value) ? value : [value];
 }
 
 function getNumber(formData: FormData, key: string): number {
@@ -158,7 +215,7 @@ function updateNestedRecord(
 function getContainerMaps(
     formData: FormData,
     container: Container | undefined,
-): Pick<Container, 'resourceMap' | 'probeMap' | 'etcMap'> {
+): Pick<ContainerSave, 'imagePullPolicy' | 'resourceMap' | 'probeMap' | 'etcMap'> {
     let resourceMap = container?.resourceMap ?? {};
     for (const resourceLimit of ['requests', 'limits'] as const) {
         resourceMap = updateNestedRecord(resourceMap, resourceLimit, {
@@ -168,9 +225,9 @@ function getContainerMaps(
     }
 
     let probeMap = container?.probeMap ?? {};
-    for (const probeName of ['readinessProbe', 'livenessProbe'] as const) {
+    for (const probeName of ['readinessProbe', 'livenessProbe', 'startupProbe'] as const) {
         const path = getText(formData, `probe.${probeName}.httpGet.path`);
-        const port = getOptionalInteger(formData, `probe.${probeName}.httpGet.port`, 1, 65535);
+        const port = getText(formData, `probe.${probeName}.httpGet.port`);
         if (Boolean(path) !== (port !== undefined)) {
             throw new Error(`${probeName} HTTP 프로브에는 경로와 포트를 모두 입력해주세요.`);
         }
@@ -178,6 +235,8 @@ function getContainerMaps(
         let updatedProbe = updateNestedRecord(probeMap, probeName, {
             initialDelaySeconds: getOptionalInteger(formData, `probe.${probeName}.initialDelaySeconds`, 0),
             periodSeconds: getOptionalInteger(formData, `probe.${probeName}.periodSeconds`, 1),
+            timeoutSeconds: getOptionalInteger(formData, `probe.${probeName}.timeoutSeconds`, 1),
+            failureThreshold: getOptionalInteger(formData, `probe.${probeName}.failureThreshold`, 0),
         });
         const existingProbe = asRecord(asRecord(probeMap)[probeName]);
         const updatedHttpGet = updateRecord(existingProbe.httpGet, {
@@ -196,9 +255,7 @@ function getContainerMaps(
         probeMap = updatedProbe;
     }
 
-    let etcMap = updateRecord(container?.etcMap, {
-        imagePullPolicy: getText(formData, 'etc.imagePullPolicy'),
-    });
+    let etcMap = updateRecord(container?.etcMap, { imagePullPolicy: undefined });
     const portNumbers = getLines(formData, 'etc.ports').map((value) => {
         const port = Number(value);
         if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -211,7 +268,17 @@ function getContainerMaps(
     const ports = portNumbers.map((containerPort, index) => updateRecord(existingPorts[index], { containerPort }));
     etcMap = updateRecord(etcMap, { ports: ports.length > 0 ? ports : undefined });
 
-    return { resourceMap, probeMap, etcMap };
+    return {
+        imagePullPolicy: getImagePullPolicy(getText(formData, 'imagePullPolicy')),
+        resourceMap,
+        probeMap,
+        etcMap,
+    };
+}
+
+function getImagePullPolicy(value: string): ImagePullPolicy {
+    if (value === 'NEVER' || value === 'ALWAYS' || value === 'IF_NOT_PRESENT') return value;
+    throw new Error('올바른 이미지 풀 정책을 선택해주세요.');
 }
 
 function getServiceType(value: string): ServiceType {
@@ -220,7 +287,7 @@ function getServiceType(value: string): ServiceType {
 }
 
 function getVolumeSourceType(value: string): VolumeSourceType {
-    if (value === 'CONFIGMAP' || value === 'SECRET') return value;
+    if (value === 'CONFIG_MAP' || value === 'SECRET' || value === 'EMPTY_DIR') return value;
     throw new Error('올바른 볼륨 소스 유형을 선택해주세요.');
 }
 
@@ -233,9 +300,15 @@ function getLabelLocationType(value: string): LabelLocationType {
 
 export default function ApplicationDetailPartial({ application, onBack, onRefresh }: ApplicationDetailPartialProps) {
     const toast = useToast();
+    const { fetch: fetchSecretStorages, loading: isLoadingSecretStorages } = useRequest(getSecretStorages);
     const [activeTab, setActiveTab] = useState<ResourceTab>('overview');
     const [editor, setEditor] = useState<ResourceEditorState | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [secretStorageResult, setSecretStorageResult] = useState<{
+        applicationSrl: number;
+        secretStorages: SecretStorage[];
+    } | null>(null);
+    const [secretStorageError, setSecretStorageError] = useState('');
 
     const runMutation = async (operation: () => Promise<unknown>, successMessage: string) => {
         setIsSaving(true);
@@ -261,6 +334,23 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
         }
     };
 
+    const loadSecretStorages = async () => {
+        setSecretStorageError('');
+        try {
+            const result = await fetchSecretStorages({ path: { applicationSrl: application.srl } });
+            setSecretStorageResult({
+                applicationSrl: application.srl,
+                secretStorages: normalizeSecretStorages(result),
+            });
+        } catch (error) {
+            setSecretStorageError('시크릿 저장소 목록을 불러오지 못했습니다.');
+            toast.error('시크릿 저장소 목록을 불러오지 못했습니다.', {
+                applicationSrl: application.srl,
+                error: getErrorMessage(error),
+            });
+        }
+    };
+
     const submitResource = (formData: FormData) => {
         if (!editor) return;
         const applicationSrl = application.srl;
@@ -282,7 +372,25 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                 }
                 case 'deployment': {
                     if (!application.deployment) throw new Error('배포 정보가 없습니다.');
-                    const body: DeploymentModify = { replicaCount: getNumber(formData, 'replicaCount') };
+                    const etcMap = getJsonRecord(formData, 'etcMap');
+                    if (getRollingUpdateEnabled(formData)) {
+                        const maxUnavailable = getNonNegativeInteger(formData, 'maxUnavailable');
+                        const maxSurge = getNonNegativeInteger(formData, 'maxSurge');
+                        if (maxUnavailable === 0 && maxSurge === 0) {
+                            throw new Error('maxUnavailable과 maxSurge 중 하나는 1 이상이어야 합니다.');
+                        }
+                        etcMap.strategy = {
+                            type: 'RollingUpdate',
+                            rollingUpdate: { maxUnavailable, maxSurge },
+                        };
+                    } else if (isRecord(etcMap.strategy) && etcMap.strategy.type === 'RollingUpdate') {
+                        delete etcMap.strategy;
+                    }
+                    const body: DeploymentModify = {
+                        replicas: getNumber(formData, 'replicas'),
+                        terminationGracePeriodSeconds: getNumber(formData, 'terminationGracePeriodSeconds'),
+                        etcMap,
+                    };
                     await modifyApplicationDeployment.request({
                         path: { applicationSrl },
                         body,
@@ -350,7 +458,8 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                     const body: VolumeSave = {
                         name: getText(formData, 'name'),
                         sourceType: getVolumeSourceType(getText(formData, 'sourceType')),
-                        source: getText(formData, 'source'),
+                        sourceName: getText(formData, 'sourceName'),
+                        sourceKey: getText(formData, 'sourceKey'),
                     };
                     await saveApplicationVolume.request({ path: { applicationSrl }, body });
                     return;
@@ -358,7 +467,6 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                 case 'environment': {
                     const body: EnvironmentSave = {
                         name: getText(formData, 'name'),
-                        label: getText(formData, 'label'),
                         value: getText(formData, 'value'),
                     };
                     await saveApplicationEnvironment.request({ path: { applicationSrl }, body });
@@ -371,6 +479,17 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                         value: getText(formData, 'value'),
                     };
                     await saveApplicationLabel.request({ path: { applicationSrl }, body });
+                    return;
+                }
+                case 'secret-storage': {
+                    const body: SecretStorageSave = {
+                        name: getText(formData, 'name'),
+                        path: getText(formData, 'path'),
+                        fileName: getText(formData, 'fileName'),
+                        formType: getSecretFormType(getText(formData, 'formType')),
+                    };
+                    await postSecretStorage.request({ path: { applicationSrl }, body });
+                    await loadSecretStorages();
                     return;
                 }
                 case 'volume-mount': {
@@ -394,6 +513,10 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
     const containers = deployment?.containers ?? [];
     const volumes = application.volumes ?? [];
     const project = application.project;
+    const secretStorages =
+        secretStorageResult?.applicationSrl === application.srl
+            ? secretStorageResult.secretStorages
+            : application.secretStorages;
     const mounts = volumes.flatMap((volume) =>
         volume.mounts.map((mount) => ({
             ...mount,
@@ -442,6 +565,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                             onClick={() => {
                                 setActiveTab(tab.id);
                                 setEditor(null);
+                                if (tab.id === 'secret-storages') void loadSecretStorages();
                             }}
                             className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold transition ${
                                 activeTab === tab.id
@@ -481,7 +605,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                         <Summary label="네임스페이스" value={application.namespace} />
                                         <Summary label="버전" value={application.version} />
-                                        <Summary label="복제본" value={String(deployment?.replicaCount ?? 0)} />
+                                        <Summary label="복제본" value={String(deployment?.replicas ?? 0)} />
                                         <Summary
                                             label="자원"
                                             value={String(
@@ -489,7 +613,8 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                     application.services.length +
                                                     volumes.length +
                                                     application.environments.length +
-                                                    application.labels.length,
+                                                    application.labels.length +
+                                                    secretStorages.length,
                                             )}
                                         />
                                     </div>
@@ -585,16 +710,29 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                         onAdd={() => undefined}
                                     >
                                         {deployment ? (
-                                            <ResourceRow
-                                                title={`복제본 ${deployment.replicaCount}개`}
-                                                detail={`배포 SRL ${deployment.srl}`}
-                                                onEdit={() =>
-                                                    setEditor({
-                                                        kind: 'deployment',
-                                                        initial: { replicaCount: deployment.replicaCount },
-                                                    })
-                                                }
-                                            />
+                                            <div key={deployment.srl} className="rounded-2xl bg-[#f3f5f0] p-4">
+                                                <ResourceRow
+                                                    title={`복제본 ${deployment.replicas}개`}
+                                                    detail={`자비로운 종료 ${deployment.terminationGracePeriodSeconds}초 후`}
+                                                    onEdit={() =>
+                                                        setEditor({
+                                                            kind: 'deployment',
+                                                            initial: {
+                                                                replicas: deployment.replicas,
+                                                                terminationGracePeriodSeconds:
+                                                                    deployment.terminationGracePeriodSeconds,
+                                                                deploymentEtcMap: deployment.etcMap,
+                                                            },
+                                                        })
+                                                    }
+                                                />
+                                                <div className="mt-4 grid gap-3 border-t border-[#e4e9df] pt-4">
+                                                    <JsonMapPreview
+                                                        label="Deployment etcMap"
+                                                        value={deployment.etcMap ?? {}}
+                                                    />
+                                                </div>
+                                            </div>
                                         ) : (
                                             <EmptyMessage>배포 정보가 없습니다.</EmptyMessage>
                                         )}
@@ -633,7 +771,11 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                         isSaving={isSaving}
                                                     />
                                                     <div className="mt-4 grid gap-3 border-t border-[#e4e9df] pt-4 sm:grid-cols-2">
-                                                        <div className="grid grid-cols-2">
+                                                        <div className="flex flex-col gap-4">
+                                                            <ContainerValue
+                                                                label="이미지 풀 정책"
+                                                                value={container.imagePullPolicy ?? '-'}
+                                                            />
                                                             <ContainerValue
                                                                 label="시작 명령어"
                                                                 value={formatCommand(container.entrypoints)}
@@ -643,13 +785,16 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                                 value={formatCommand(container.args)}
                                                             />
                                                         </div>
-                                                        <ContainerMap
+                                                        <JsonMapPreview
                                                             label="리소스 요청 및 제한"
                                                             value={container.resourceMap}
                                                         />
-                                                        <ContainerMap label="프로브 설정" value={container.probeMap} />
-                                                        <ContainerMap
-                                                            label="기타 설정 (이미지 정책·포트 등)"
+                                                        <JsonMapPreview
+                                                            label="프로브 설정"
+                                                            value={container.probeMap}
+                                                        />
+                                                        <JsonMapPreview
+                                                            label="기타 설정 (포트 등)"
                                                             value={container.etcMap}
                                                         />
                                                     </div>
@@ -714,7 +859,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                 <ResourceRow
                                                     key={volume.srl}
                                                     title={volume.name}
-                                                    detail={`${volume.sourceType} · ${volume.source}`}
+                                                    detail={`${volume.sourceType} · ${volume.sourceName} [ ${volume.sourceKey} ]`}
                                                     onDelete={() =>
                                                         removeResource(
                                                             () =>
@@ -747,15 +892,23 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                     key={`${mount.volumeSrl}-${mount.containerSrl}-${mount.path}`}
                                                     title={`${mount.volumeName} → ${mount.path}`}
                                                     detail={`컨테이너: ${mount.containerName ?? mount.containerSrl}`}
+                                                    onDelete={() =>
+                                                        removeResource(
+                                                            () =>
+                                                                deleteVolumeMount.request({
+                                                                    path: {
+                                                                        volumeSrl: mount.volumeSrl,
+                                                                        mountSrl: mount.srl,
+                                                                    },
+                                                                }),
+                                                            `${mount.volumeName} -> ${mount.path}`,
+                                                        )
+                                                    }
                                                 />
                                             ))
                                         ) : (
                                             <EmptyMessage>등록된 볼륨 마운트가 없습니다.</EmptyMessage>
                                         )}
-                                        <p className="mt-3 rounded-xl bg-[#f7f3e8] px-4 py-3 text-xs leading-5 text-[#897c60]">
-                                            현재 API 응답에는 마운트 SRL이 없어 기존 마운트를 삭제할 수 없습니다. API가
-                                            식별자를 반환하면 삭제 기능을 사용할 수 있습니다.
-                                        </p>
                                     </ResourceSection>
                                 </div>
                             )}
@@ -764,7 +917,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                 <div className="space-y-8">
                                     <ResourceSection
                                         title="환경 변수"
-                                        description="컨테이너 실행 시 전달할 환경 변수와 설명을 관리합니다."
+                                        description="컨테이너 실행 시 전달할 환경 변수와 값을 관리합니다."
                                         onAdd={() => setEditor({ kind: 'environment' })}
                                     >
                                         {application.environments.length ? (
@@ -772,7 +925,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                 <ResourceRow
                                                     key={environment.srl}
                                                     title={environment.name}
-                                                    detail={`${environment.label ? `${environment.label} · ` : ''}${environment.value}`}
+                                                    detail={environment.value}
                                                     onDelete={() =>
                                                         removeResource(
                                                             () =>
@@ -825,6 +978,48 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                     </ResourceSection>
                                 </div>
                             )}
+
+                            {activeTab === 'secret-storages' && (
+                                <ResourceSection
+                                    title="시크릿 저장소"
+                                    description="애플리케이션에서 사용할 시크릿 저장소를 추가하고 조회합니다."
+                                    onAdd={() => setEditor({ kind: 'secret-storage' })}
+                                >
+                                    {isLoadingSecretStorages ? (
+                                        <EmptyMessage>시크릿 저장소 목록을 불러오는 중입니다.</EmptyMessage>
+                                    ) : secretStorageError ? (
+                                        <p
+                                            className="rounded-2xl bg-[#fbefec] px-4 py-3 text-xs text-[#a56f66]"
+                                            role="alert"
+                                        >
+                                            {secretStorageError}
+                                        </p>
+                                    ) : secretStorages.length ? (
+                                        secretStorages.map((secretStorage) => (
+                                            <ResourceRow
+                                                key={`${secretStorage.name}-${secretStorage.path}`}
+                                                title={secretStorage.name}
+                                                detail={`${secretStorage.path} · ${secretStorage.fileName} · ${secretStorage.formType}`}
+                                                onDelete={() =>
+                                                    removeResource(
+                                                        () =>
+                                                            deleteSecretStorage.request({
+                                                                path: {
+                                                                    applicationSrl: application.srl,
+                                                                    secretStorageSrl: secretStorage.srl,
+                                                                },
+                                                            }),
+                                                        secretStorage.name,
+                                                    )
+                                                }
+                                                isSaving={isSaving}
+                                            />
+                                        ))
+                                    ) : (
+                                        <EmptyMessage>등록된 시크릿 저장소가 없습니다.</EmptyMessage>
+                                    )}
+                                </ResourceSection>
+                            )}
                         </>
                     )}
                 </div>
@@ -838,7 +1033,7 @@ function getEditorTitle(editor: ResourceEditorState): string {
         editor.initial?.project ||
         editor.initial?.container ||
         editor.initial?.service ||
-        editor.initial?.replicaCount !== undefined,
+        editor.initial?.replicas !== undefined,
     );
     const resourceNames: Record<ResourceFormKind, string> = {
         project: '프로젝트',
@@ -848,6 +1043,7 @@ function getEditorTitle(editor: ResourceEditorState): string {
         volume: '볼륨',
         environment: '환경 변수',
         label: '레이블',
+        'secret-storage': '시크릿 저장소',
         'volume-mount': '볼륨 마운트',
     };
     return `${resourceNames[editor.kind]} ${isEditing ? '변경' : '추가'}`;
@@ -869,7 +1065,7 @@ function SummaryPanel({ icon, title, value }: { icon: ReactNode; title: string; 
                 <span className="text-[#849a78]">{icon}</span>
                 {title}
             </h3>
-            <p className="mt-2 break-words text-xs leading-5 text-[#879080]">{value}</p>
+            <p className="mt-2 wrap-break-word text-xs leading-5 text-[#879080]">{value}</p>
         </section>
     );
 }
@@ -887,7 +1083,8 @@ function ContainerValue({ label, value }: { label: string; value: string }) {
     );
 }
 
-function ContainerMap({ label, value }: { label: string; value: Record<string, unknown> }) {
+function JsonMapPreview({ label, value }: { label: string; value: Record<string, unknown> }) {
+    console.log(label, value);
     const formattedValue = JSON.stringify(value, null, 2);
     return (
         <div className="min-w-0">

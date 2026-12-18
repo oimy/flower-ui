@@ -3,6 +3,7 @@ import type {
     Container,
     ContainerModify,
     ContainerSave,
+    Deployment,
     DeploymentModify,
     Environment,
     EnvironmentSave,
@@ -10,14 +11,16 @@ import type {
     LabelSave,
     Project,
     ProjectModify,
+    SecretStorage,
+    SecretStorageSave,
     Service,
     ServiceModify,
     ServiceSave,
     Volume,
-    VolumeSave,
     VolumeMount,
     VolumeMountSave,
-} from './application.model';
+    VolumeSave,
+} from './resource.model';
 
 export const getApplicationVolumes = FlowerApiRequestBuilder()
     .setMethod('GET')
@@ -115,7 +118,7 @@ export const deleteApplicationEnvironment = FlowerApiRequestBuilder()
 export const getApplicationDeployment = FlowerApiRequestBuilder()
     .setMethod('GET')
     .setPath<{ applicationSrl: number }>(({ applicationSrl }) => `/applications/${applicationSrl}/deployments`)
-    .setResponse<{ srl: number; replicaCount: number }>()
+    .setResponse<Deployment>()
     .build();
 
 export const modifyApplicationDeployment = FlowerApiRequestBuilder()
@@ -196,5 +199,27 @@ export const deleteVolumeMount = FlowerApiRequestBuilder()
     .setMethod('DELETE')
     .setPath(() => '/applications/volume-mounts')
     .setQuery<{ volumeSrl: number; mountSrl: number }>()
+    .setAudit()
+    .build();
+
+export const postSecretStorage = FlowerApiRequestBuilder()
+    .setMethod('POST')
+    .setPath<{ applicationSrl: number }>(({ applicationSrl }) => `/applications/${applicationSrl}/secret-storages`)
+    .setBody<SecretStorageSave>()
+    .setAudit()
+    .build();
+
+export const getSecretStorages = FlowerApiRequestBuilder()
+    .setMethod('GET')
+    .setPath<{ applicationSrl: number }>(({ applicationSrl }) => `/applications/${applicationSrl}/secret-storages`)
+    .setResponse<SecretStorage>()
+    .setAudit()
+    .build();
+
+export const deleteSecretStorage = FlowerApiRequestBuilder()
+    .setMethod('DELETE')
+    .setPath<{ applicationSrl: number; secretStorageSrl: number }>(
+        ({ applicationSrl, secretStorageSrl }) => `/applications/${applicationSrl}/secret-storages/${secretStorageSrl}`,
+    )
     .setAudit()
     .build();

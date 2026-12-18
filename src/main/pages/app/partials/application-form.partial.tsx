@@ -33,7 +33,7 @@ export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmi
             namespace: String(formData.get('namespace')).trim(),
             comment: String(formData.get('comment')).trim(),
             version: String(formData.get('version')).trim(),
-            replicaCount: Number(formData.get('replicaCount')),
+            replicas: Number(formData.get('replicas')),
             entrypoints: readLines(formData.get('entrypoints')),
             args: readLines(formData.get('args')),
             internalPort: Number(formData.get('internalPort')),
@@ -66,7 +66,7 @@ export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmi
                 <label className="space-y-1.5 text-sm font-medium text-[#52604d]">
                     복제본 수
                     <input
-                        name="replicaCount"
+                        name="replicas"
                         type="number"
                         min={1}
                         step={1}

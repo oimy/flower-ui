@@ -1,5 +1,14 @@
-import type { Container, Environment, Label, Project, Service, Volume, VolumeMount } from '@apis/app/application.model';
-import { type FormEvent } from 'react';
+import type {
+    Container,
+    Environment,
+    Label,
+    Project,
+    SecretStorage,
+    Service,
+    Volume,
+    VolumeMount,
+} from '@apis/app/resource.model';
+import { type FormEvent, useState } from 'react';
 
 export type ResourceFormKind =
     | 'project'
@@ -9,16 +18,20 @@ export type ResourceFormKind =
     | 'volume'
     | 'environment'
     | 'label'
+    | 'secret-storage'
     | 'volume-mount';
 
 export interface ResourceFormInitial {
     project?: Project;
-    replicaCount?: number;
+    replicas?: number;
+    terminationGracePeriodSeconds?: number;
+    deploymentEtcMap?: Record<string, unknown>;
     container?: Container;
     service?: Service;
     volume?: Volume;
     environment?: Environment;
     label?: Label;
+    secretStorage?: SecretStorage;
     volumeMount?: VolumeMount;
 }
 
@@ -68,6 +81,13 @@ function getContainerPorts(map: Record<string, unknown> | undefined): string {
         .join('\n');
 }
 
+function getNonRollingUpdateSettings(settings: Record<string, unknown> | undefined): Record<string, unknown> {
+    const remainingSettings = { ...settings };
+    const strategy = asRecord(remainingSettings.strategy);
+    if (strategy.type === 'RollingUpdate') delete remainingSettings.strategy;
+    return remainingSettings;
+}
+
 export default function ApplicationResourceForm({
     kind,
     initial,
@@ -77,6 +97,9 @@ export default function ApplicationResourceForm({
     onCancel,
     onSubmit,
 }: ApplicationResourceFormProps) {
+    const [isRollingUpdateEnabled, setIsRollingUpdateEnabled] = useState(
+        getNestedText(initial?.deploymentEtcMap, 'strategy', 'type') === 'RollingUpdate',
+    );
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         onSubmit(new FormData(event.currentTarget));
@@ -98,14 +121,90 @@ export default function ApplicationResourceForm({
             )}
 
             {kind === 'deployment' && (
-                <Field
-                    label="복제본 수"
-                    name="replicaCount"
-                    type="number"
-                    min={1}
-                    defaultValue={initial?.replicaCount ?? 1}
-                    required
-                />
+                <>
+                    <div className="grid grid-cols-2 gap-4">
+                        <Field
+                            label="복제본 수"
+                            name="replicas"
+                            type="number"
+                            min={1}
+                            defaultValue={initial?.replicas ?? 1}
+                            required
+                        />
+                        <Field
+                            label="자비로운 종료 초"
+                            name="terminationGracePeriodSeconds"
+                            type="number"
+                            min={10}
+                            defaultValue={initial?.terminationGracePeriodSeconds ?? 60}
+                            required
+                        />
+                    </div>
+                    <TextAreaField
+                        label="기타 추가 설정 (JSON 객체)"
+                        name="etcMap"
+                        defaultValue={JSON.stringify(getNonRollingUpdateSettings(initial?.deploymentEtcMap), null, 2)}
+                        placeholder={'{\n  "revisionHistoryLimit": 5\n}'}
+                    />
+                    <p className="-mt-3 text-[11px] leading-5 text-[#899283]">
+                        RollingUpdate 전략은 아래 옵션에서 설정합니다. 그 외 추가 설정을 JSON 객체로 입력하세요.
+                    </p>
+                    <fieldset className="space-y-3 rounded-2xl bg-[#f3f5f0] p-4">
+                        <legend className="px-1 text-xs font-semibold text-[#687463]">RollingUpdate 전략</legend>
+                        <div className="flex flex-wrap gap-5">
+                            <label className="flex items-center gap-2 text-sm text-[#52604d]">
+                                <input
+                                    type="radio"
+                                    name="rollingUpdateEnabled"
+                                    value="enabled"
+                                    checked={isRollingUpdateEnabled}
+                                    onChange={() => setIsRollingUpdateEnabled(true)}
+                                />
+                                활성화
+                            </label>
+                            <label className="flex items-center gap-2 text-sm text-[#52604d]">
+                                <input
+                                    type="radio"
+                                    name="rollingUpdateEnabled"
+                                    value="disabled"
+                                    checked={!isRollingUpdateEnabled}
+                                    onChange={() => setIsRollingUpdateEnabled(false)}
+                                />
+                                비활성화
+                            </label>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <Field
+                                label="최대 비가용 복제본 (maxUnavailable)"
+                                name="maxUnavailable"
+                                type="number"
+                                min={0}
+                                defaultValue={
+                                    getNestedText(
+                                        initial?.deploymentEtcMap,
+                                        'strategy',
+                                        'rollingUpdate',
+                                        'maxUnavailable',
+                                    ) || 0
+                                }
+                                disabled={!isRollingUpdateEnabled}
+                                required={isRollingUpdateEnabled}
+                            />
+                            <Field
+                                label="최대 추가 복제본 (maxSurge)"
+                                name="maxSurge"
+                                type="number"
+                                min={0}
+                                defaultValue={
+                                    getNestedText(initial?.deploymentEtcMap, 'strategy', 'rollingUpdate', 'maxSurge') ||
+                                    1
+                                }
+                                disabled={!isRollingUpdateEnabled}
+                                required={isRollingUpdateEnabled}
+                            />
+                        </div>
+                    </fieldset>
+                </>
             )}
 
             {kind === 'container' && (
@@ -157,14 +256,14 @@ export default function ApplicationResourceForm({
 
                     <fieldset className="space-y-4 rounded-2xl bg-[#f3f5f0] p-4">
                         <p className="mb-2 text-sm font-bold text-[#53604e99]">헬스 프로브</p>
-                        {(['readinessProbe', 'livenessProbe'] as const).map((probeName) => (
+                        {(['startupProbe', 'readinessProbe', 'livenessProbe'] as const).map((probeName) => (
                             <div key={probeName} className="space-y-1">
                                 <h4 className="text-xs font-semibold text-[#687463]">
-                                    {probeName === 'readinessProbe' ? 'Readiness' : 'Liveness'}
+                                    {probeName.replace('Probe', '')}
                                 </h4>
                                 <div className="grid gap-3 sm:grid-cols-2">
                                     <Field
-                                        label="HTTP 경로"
+                                        label="경로"
                                         name={`probe.${probeName}.httpGet.path`}
                                         defaultValue={getNestedText(
                                             initial?.container?.probeMap,
@@ -177,16 +276,12 @@ export default function ApplicationResourceForm({
                                     <Field
                                         label="포트"
                                         name={`probe.${probeName}.httpGet.port`}
-                                        type="number"
-                                        min={1}
-                                        defaultValue={getNestedText(
-                                            initial?.container?.probeMap,
-                                            probeName,
-                                            'httpGet',
-                                            'port',
-                                        )}
-                                        placeholder="80"
+                                        type="text"
+                                        defaultValue={'http'}
+                                        placeholder="http"
                                     />
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-4">
                                     <Field
                                         label="초기 지연 (초)"
                                         name={`probe.${probeName}.initialDelaySeconds`}
@@ -197,7 +292,6 @@ export default function ApplicationResourceForm({
                                             probeName,
                                             'initialDelaySeconds',
                                         )}
-                                        placeholder={probeName === 'readinessProbe' ? '3' : '10'}
                                     />
                                     <Field
                                         label="검사 주기 (초)"
@@ -209,7 +303,28 @@ export default function ApplicationResourceForm({
                                             probeName,
                                             'periodSeconds',
                                         )}
-                                        placeholder={probeName === 'readinessProbe' ? '10' : '15'}
+                                    />
+                                    <Field
+                                        label="타임아웃 (초)"
+                                        name={`probe.${probeName}.timeoutSeconds`}
+                                        type="number"
+                                        min={1}
+                                        defaultValue={getNestedText(
+                                            initial?.container?.probeMap,
+                                            probeName,
+                                            'timeoutSeconds',
+                                        )}
+                                    />
+                                    <Field
+                                        label="실패 횟수 제한 (초)"
+                                        name={`probe.${probeName}.failureThreshold`}
+                                        type="number"
+                                        min={1}
+                                        defaultValue={getNestedText(
+                                            initial?.container?.probeMap,
+                                            probeName,
+                                            'failureThreshold',
+                                        )}
                                     />
                                 </div>
                             </div>
@@ -220,14 +335,12 @@ export default function ApplicationResourceForm({
                         <p className="mb-2 text-sm font-bold text-[#53604e99]">정책 및 포트</p>
                         <SelectField
                             label="이미지 풀 정책"
-                            name="etc.imagePullPolicy"
-                            defaultValue={
-                                getNestedText(initial?.container?.etcMap, 'imagePullPolicy') || 'IfNotPresent'
-                            }
+                            name="imagePullPolicy"
+                            defaultValue={initial?.container?.imagePullPolicy ?? 'IF_NOT_PRESENT'}
                             options={[
-                                ['IfNotPresent', 'IfNotPresent'],
-                                ['Always', 'Always'],
-                                ['Never', 'Never'],
+                                ['IF_NOT_PRESENT', 'IfNotPresent'],
+                                ['ALWAYS', 'Always'],
+                                ['NEVER', 'Never'],
                             ]}
                         />
                         <TextAreaField
@@ -293,20 +406,21 @@ export default function ApplicationResourceForm({
                     <SelectField
                         label="소스 유형"
                         name="sourceType"
-                        defaultValue={initial?.volume?.sourceType ?? 'CONFIGMAP'}
+                        defaultValue={initial?.volume?.sourceType ?? 'CONFIG_MAP'}
                         options={[
-                            ['CONFIGMAP', 'ConfigMap'],
+                            ['CONFIG_MAP', 'ConfigMap'],
                             ['SECRET', 'Secret'],
+                            ['EMPTY_DIR', 'Empty Directory'],
                         ]}
                     />
-                    <Field label="소스 이름 또는 경로" name="source" defaultValue={initial?.volume?.source} required />
+                    <Field label="서브 이름" name="sourceName" defaultValue={initial?.volume?.sourceName} required />
+                    <Field label="조회 키" name="sourceKey" defaultValue={initial?.volume?.sourceKey} />
                 </>
             )}
 
             {kind === 'environment' && (
                 <>
                     <Field label="변수 이름" name="name" defaultValue={initial?.environment?.name} required />
-                    <Field label="설명" name="label" defaultValue={initial?.environment?.label} />
                     <Field label="값" name="value" defaultValue={initial?.environment?.value} required />
                 </>
             )}
@@ -326,6 +440,25 @@ export default function ApplicationResourceForm({
                     />
                     <Field label="필드 (key)" name="field" defaultValue={initial?.label?.field} required />
                     <Field label="값 (value)" name="value" defaultValue={initial?.label?.value} required />
+                </>
+            )}
+
+            {kind === 'secret-storage' && (
+                <>
+                    <Field label="이름" name="name" required />
+                    <Field label="소스 경로" name="path" required />
+                    <Field label="파일 이름" name="fileName" required />
+                    <SelectField
+                        label="파일 형식"
+                        name="formType"
+                        defaultValue="JSON"
+                        options={[
+                            ['JSON', 'JSON'],
+                            ['YAML', 'YAML'],
+                            ['KEY_VALUE', 'KEY_VALUE'],
+                        ]}
+                        required
+                    />
                 </>
             )}
 
@@ -388,6 +521,7 @@ function Field({
     type = 'text',
     min,
     placeholder,
+    disabled = false,
 }: {
     label: string;
     name: string;
@@ -396,6 +530,7 @@ function Field({
     type?: string;
     min?: number;
     placeholder?: string;
+    disabled?: boolean;
 }) {
     return (
         <label className={LABEL_STYLE}>
@@ -407,6 +542,7 @@ function Field({
                 defaultValue={defaultValue}
                 required={required}
                 placeholder={placeholder}
+                disabled={disabled}
                 className={FIELD_STYLE}
             />
         </label>

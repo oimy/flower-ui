@@ -13,12 +13,12 @@ export default defineConfig({
         allowedHosts: ['flower-local.soia.asia'],
         proxy: {
             '/edge': {
-                target: 'http://localhost:3511',
+                target: 'http://localhost:30512',
                 changeOrigin: true,
                 secure: false,
             },
             '/api/flower/v1': {
-                target: 'http://localhost:3511',
+                target: 'http://localhost:30512',
                 changeOrigin: true,
                 secure: false,
             },

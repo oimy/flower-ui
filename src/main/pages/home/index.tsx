@@ -54,8 +54,8 @@ function Description({ children, description, className = '' }: DescriptionProps
 
 const FLOWER_MENU_ITEMS = [
     { label: '파이프라인', caption: '전체 흐름 보기', href: '/', icon: GitBranch, color: '#78916e' },
-    { label: '빌드 정원', caption: '성장 상태 확인', href: '/', icon: Sprout, color: '#b29a55' },
-    { label: '배포 기록', caption: '피어난 배포 보기', href: '/', icon: Rocket, color: '#6f8da5' },
+    { label: '빌드 정원', caption: '성장 상태 확인', href: '/build', icon: Sprout, color: '#b29a55' },
+    { label: '배포 기록', caption: '피어난 배포 보기', href: '/deploy', icon: Rocket, color: '#6f8da5' },
     {
         label: '어플리케이션',
         caption: '자원 관리하기',
