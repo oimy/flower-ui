@@ -896,7 +896,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                         removeResource(
                                                             () =>
                                                                 deleteVolumeMount.request({
-                                                                    path: {
+                                                                    query: {
                                                                         volumeSrl: mount.volumeSrl,
                                                                         mountSrl: mount.srl,
                                                                     },
