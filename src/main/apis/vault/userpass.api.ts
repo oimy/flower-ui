@@ -1,11 +1,11 @@
 import { FlowerApiRequestBuilder } from '@apis/base/api-request.instance';
-import type { UserpassList, UserpassLogin } from './userpass.model';
+import type { UserpassList, UserpassLogin, VaultLoginResponse } from './userpass.model';
 
 export const postUserpassLogin = FlowerApiRequestBuilder()
     .setMethod('POST')
     .setPath(() => '/vault/auth/userpass/login')
     .setBody<UserpassLogin>()
-    .setResponse<string>()
+    .setResponse<VaultLoginResponse>()
     .build();
 
 export const getUserpassList = FlowerApiRequestBuilder()

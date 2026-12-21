@@ -2,6 +2,7 @@ import NotFoundPage from '@pages/error/notfound';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './css/app.scss';
 import { ToastProvider } from './main/components/toast';
+import VaultAuthModal from './main/pages/vault/components/vault-auth.modal';
 import Index from './main/pages';
 import SigninPage from './main/pages/signin';
 import { ROUTE_MILESTONES } from './routes.tsx';
@@ -46,6 +47,7 @@ function App() {
                 </Routes>
             </BrowserRouter>
             <ToastProvider>{null}</ToastProvider>
+            <VaultAuthModal />
         </>
     );
 }

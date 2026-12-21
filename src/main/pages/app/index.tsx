@@ -11,12 +11,11 @@ import { useToast } from '@components/toast';
 import Tooltip from '@components/tooltip';
 import useMount from '@hooks/use-mount';
 import useRequest from '@hooks/use-request';
-import { useVaultTokenStore } from '@hooks/use-vault-token-store';
+import useVaultAuth from '@hooks/use-vault-auth';
 import { isAxiosError } from 'axios';
 import { ArrowDownToLine, CircleAlert, LoaderCircle, Plus, RefreshCw, Sprout, Trash2 } from 'lucide-react';
 import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import VaultAuthPartial from '../vault/components/vault-auth.partial';
 import ApplicationDetailPartial from './partials/application-detail.partial';
 import ApplicationFormPartial from './partials/application-form.partial';
 
@@ -35,8 +34,7 @@ interface VaultUserSelection {
 export default function AppPage() {
     const toast = useToast();
     const shouldReduceMotion = useReducedMotion();
-    const vaultUser = useVaultTokenStore((state) => state.user);
-    const clearVaultToken = useVaultTokenStore((state) => state.clearToken);
+    const { user: vaultUser, requireAuth: requireVaultAuth, clearAuth: clearVaultToken } = useVaultAuth();
     const { fetch: fetchApplications, loading: isLoadingApplications } = useRequest(getApplications);
     const { fetch: fetchApplication, loading: isLoadingApplication } = useRequest(getApplication);
     const { fetch: fetchPostApplication, loading: isCreatingApplication } = useRequest(postApplication);
@@ -61,7 +59,7 @@ export default function AppPage() {
     const vaultUsersError = currentVaultUserSelection?.error ?? '';
     const isLoadingVaultUserSelection = Boolean(vaultUser && !currentVaultUserSelection) || isLoadingVaultUsers;
 
-    useEffect(() => {
+    const loadVaultUsers = useCallback(() => {
         if (!vaultUser) return;
 
         let isCurrent = true;
@@ -112,12 +110,17 @@ export default function AppPage() {
         void loadApplications();
     });
 
+    useEffect(() => {
+        if (!vaultUser) return;
+        return loadVaultUsers();
+    }, [loadVaultUsers, vaultUser]);
+
     const createApplication = async (application: ApplicationCreate) => {
-        if (!vaultUser) {
-            toast.error('Vault 정보를 만들려면 먼저 Vault에 로그인해 주세요.');
+        const authenticatedVaultUser = requireVaultAuth();
+        if (!authenticatedVaultUser) {
             return;
         }
-        if (!selectedVaultUsernames.includes(vaultUser.name)) {
+        if (!selectedVaultUsernames.includes(authenticatedVaultUser.name)) {
             toast.error('Vault에 등록할 사용자를 선택해 주세요. 현재 로그인한 사용자는 필수입니다.');
             return;
         }
@@ -128,7 +131,7 @@ export default function AppPage() {
             try {
                 await fetchPostVaultApplication({
                     path: { name: application.name },
-                    headers: getTokenHeader(vaultUser.token),
+                    headers: getTokenHeader(authenticatedVaultUser.token),
                     body: vaultApplication,
                 });
             } catch (error) {
@@ -443,7 +446,9 @@ export default function AppPage() {
                                                 <p className="mb-3 text-xs text-[#788174]">
                                                     애플리케이션을 만들려면 Vault 로그인이 필요합니다.
                                                 </p>
-                                                <VaultAuthPartial />
+                                                <p className="text-sm text-[#7a8798]">
+                                                    애플리케이션 만들기 제출 시 로그인 창이 열립니다.
+                                                </p>
                                             </div>
                                         )}
                                         <ApplicationFormPartial

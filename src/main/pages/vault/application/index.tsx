@@ -4,10 +4,10 @@ import { getUserpassList } from '@apis/vault/userpass.api';
 import { getTokenHeader } from '@apis/vault/vault.util';
 import Tooltip from '@components/tooltip';
 import useRequest from '@hooks/use-request';
+import useVaultAuthRequired from '@hooks/use-vault-auth-required';
 import { useVaultTokenStore } from '@hooks/use-vault-token-store';
 import { isAxiosError } from 'axios';
 import { useEffect, useMemo, useState } from 'react';
-import VaultAuthPartial from '../components/vault-auth.partial';
 
 const SELF_USER_TOOLTIP = '본인은 새로운 어플리케이션에 무조건 등록되어 있어야 합니다';
 
@@ -17,7 +17,7 @@ const fieldClass =
     'w-full rounded-lg border border-[#e2e8ef] bg-[#fbfcfe] px-3 py-2.5 text-sm text-[#29374a] outline-none focus:border-[#9dbcf0]';
 
 export default function VaultApplicationPage() {
-    const user = useVaultTokenStore((state) => state.user);
+    const user = useVaultAuthRequired();
     const clearToken = useVaultTokenStore((state) => state.clearToken);
     const [applicationName, setApplicationName] = useState('');
     const [usernames, setUsernames] = useState<string[]>([]);
@@ -105,12 +105,13 @@ export default function VaultApplicationPage() {
             .finally(() => setDeletingApplication(null));
     };
 
-    if (!user)
+    if (!user) {
         return (
             <div className={pageClass}>
-                <VaultAuthPartial />
+                <p className="text-sm text-[#7a8798]">Vault 로그인을 확인하고 있습니다...</p>
             </div>
         );
+    }
 
     return (
         <section className={pageClass}>

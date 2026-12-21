@@ -5,12 +5,12 @@ import type { BuildJob } from '@apis/app/build.model';
 import { getDeployJobs, postDeployJob, postFailDeployJob } from '@apis/app/deploy.api';
 import type { DeployJob, DeployJobSave } from '@apis/app/deploy.model';
 import { postAppRoleId, postAppSecretId } from '@apis/vault/approle.api';
-import { postUserpassLogin } from '@apis/vault/userpass.api';
-import type { UserpassLogin } from '@apis/vault/userpass.model';
 import { getTokenHeader } from '@apis/vault/vault.util';
 import { useToast } from '@components/toast';
+import { isAxiosError } from 'axios';
 import useMount from '@hooks/use-mount';
 import useRequest from '@hooks/use-request';
+import { useVaultTokenStore } from '@hooks/use-vault-token-store';
 import { CircleAlert, LoaderCircle, Plus, RefreshCw, Sprout } from 'lucide-react';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 
@@ -62,7 +62,6 @@ export default function DeployPage() {
     const { fetch: fetchBuildJobs, loading: isLoadingBuildJobs } = useRequest(getBuildJobs);
     const { fetch: fetchDeployJobs, loading: isLoadingDeployJobs } = useRequest(getDeployJobs);
     const { fetch: failDeployJob, loading: isFailingDeployJob } = useRequest(postFailDeployJob);
-    const { fetch: loginToVault, loading: isLoggingIn } = useRequest(postUserpassLogin);
     const { fetch: fetchRoleId, loading: isFetchingRoleId } = useRequest(postAppRoleId);
     const { fetch: fetchSecretId, loading: isFetchingSecretId } = useRequest(postAppSecretId);
     const { fetch: createDeployJob, loading: isCreatingDeployJob } = useRequest(postDeployJob);
@@ -70,10 +69,14 @@ export default function DeployPage() {
     const [buildJobs, setBuildJobs] = useState<BuildJob[]>([]);
     const [deployJobs, setDeployJobs] = useState<DeployJob[]>([]);
     const [selectedBuildSrl, setSelectedBuildSrl] = useState<number | null>(null);
-    const [credentials, setCredentials] = useState<UserpassLogin>({ username: '', password: '' });
     const [loadError, setLoadError] = useState('');
     const [failingDeployJobSrl, setFailingDeployJobSrl] = useState<number | null>(null);
     const [failReason, setFailReason] = useState('');
+    const vaultUser = useVaultTokenStore((state) => state.user);
+    const isVaultExpired = useVaultTokenStore((state) => state.isExpired);
+    const requireVaultAuth = useVaultTokenStore((state) => state.requireVaultAuth);
+    const clearVaultToken = useVaultTokenStore((state) => state.clearToken);
+    const validVaultUser = vaultUser && !isVaultExpired() ? vaultUser : null;
 
     const loadDeployPage = useCallback(async () => {
         setLoadError('');
@@ -118,17 +121,13 @@ export default function DeployPage() {
     const selectedApplicationName = selectedBuildJob
         ? (applicationNames.get(selectedBuildJob.applicationSrl) ?? '')
         : '';
-    const isPreparingCredentials = isLoggingIn || isFetchingRoleId || isFetchingSecretId;
+    const isPreparingCredentials = isFetchingRoleId || isFetchingSecretId;
     const isLoading = isLoadingApplications || isLoadingBuildJobs || isLoadingDeployJobs;
 
     const handleCreateDeployJob = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!selectedBuildJob) {
             toast.error('배포할 완료 빌드 작업을 선택해 주세요.');
-            return;
-        }
-        if (!credentials.username.trim() || !credentials.password) {
-            toast.error('Vault 사용자 이름과 비밀번호를 입력해 주세요.');
             return;
         }
         if (!selectedApplicationName) {
@@ -138,10 +137,13 @@ export default function DeployPage() {
 
         const approleName = `${selectedApplicationName}-app`;
         try {
-            const token = await loginToVault({ body: credentials });
-            if (!token) throw new Error('Vault 로그인 토큰을 받지 못했습니다.');
+            const authenticatedVaultUser = requireVaultAuth();
+            if (!authenticatedVaultUser) {
+                toast.error('Vault 로그인이 필요합니다.');
+                return;
+            }
 
-            const headers = getTokenHeader(token);
+            const headers = getTokenHeader(authenticatedVaultUser.token);
             const [roleIdResponse, secretIdResponse] = await Promise.all([
                 fetchRoleId({ path: { approleName }, headers }),
                 fetchSecretId({ path: { approleName }, headers }),
@@ -161,10 +163,13 @@ export default function DeployPage() {
             };
             await createDeployJob({ body: deployJobSave });
             toast.success('배포 작업을 생성했습니다.');
-            setCredentials({ username: '', password: '' });
             const deployJobList = await fetchDeployJobs({});
             setDeployJobs(deployJobList);
         } catch (error) {
+            if (isAxiosError(error) && error.response?.status === 401) {
+                clearVaultToken();
+                requireVaultAuth();
+            }
             toast.error('배포 작업을 생성하지 못했습니다.', { error: getErrorMessage(error) });
         }
     };
@@ -267,32 +272,14 @@ export default function DeployPage() {
                             )}
                         </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <label className="text-sm font-medium text-[#52604d]">
-                                Vault 사용자 이름
-                                <input
-                                    autoComplete="username"
-                                    className="mt-2 w-full rounded-xl border border-[#dfe7da] bg-white px-3.5 py-3 text-sm text-[#374234] outline-none transition focus:border-[#8da47e] focus:ring-4 focus:ring-[#e8efe2]"
-                                    value={credentials.username}
-                                    onChange={(event) =>
-                                        setCredentials({ ...credentials, username: event.target.value })
-                                    }
-                                    required
-                                />
-                            </label>
-                            <label className="text-sm font-medium text-[#52604d]">
-                                Vault 비밀번호
-                                <input
-                                    autoComplete="current-password"
-                                    type="password"
-                                    className="mt-2 w-full rounded-xl border border-[#dfe7da] bg-white px-3.5 py-3 text-sm text-[#374234] outline-none transition focus:border-[#8da47e] focus:ring-4 focus:ring-[#e8efe2]"
-                                    value={credentials.password}
-                                    onChange={(event) =>
-                                        setCredentials({ ...credentials, password: event.target.value })
-                                    }
-                                    required
-                                />
-                            </label>
+                        <div className="rounded-xl bg-white/70 px-4 py-3 text-sm text-[#758070]">
+                            {validVaultUser ? (
+                                <span>
+                                    Vault 로그인됨: <strong>{validVaultUser.name}</strong>
+                                </span>
+                            ) : (
+                                <span>Vault 로그인이 필요합니다. 배포 생성 시 로그인 창이 열립니다.</span>
+                            )}
                         </div>
 
                         <div className="lg:col-span-2">
@@ -303,9 +290,7 @@ export default function DeployPage() {
                                     isPreparingCredentials ||
                                     isLoadingBuildJobs ||
                                     selectedBuildJob === undefined ||
-                                    !selectedApplicationName ||
-                                    !credentials.username.trim() ||
-                                    !credentials.password
+                                    !selectedApplicationName
                                 }
                                 className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#6f8a61] px-5 text-sm font-semibold text-white transition hover:bg-[#5f7952] disabled:cursor-wait disabled:opacity-60"
                             >

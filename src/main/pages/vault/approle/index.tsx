@@ -1,16 +1,16 @@
 import { postAppRoleId, postAppSecretId } from '@apis/vault/approle.api';
 import { getTokenHeader } from '@apis/vault/vault.util';
 import useRequest from '@hooks/use-request';
+import useVaultAuthRequired from '@hooks/use-vault-auth-required';
 import { useVaultTokenStore } from '@hooks/use-vault-token-store';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
-import VaultAuthPartial from '../components/vault-auth.partial';
 
 const fieldClass =
     'w-full rounded-lg border border-[#e2e8ef] bg-[#fbfcfe] px-3 py-2.5 text-sm text-[#29374a] outline-none focus:border-[#9dbcf0]';
 
 export default function VaultAppRolePage() {
-    const user = useVaultTokenStore((state) => state.user);
+    const user = useVaultAuthRequired();
     const clearToken = useVaultTokenStore((state) => state.clearToken);
     const [applicationName, setApplicationName] = useState('');
     const [roleId, setRoleId] = useState('');
@@ -20,12 +20,13 @@ export default function VaultAppRolePage() {
     const { fetch: fetchRoleId, loading: roleIdLoading } = useRequest(postAppRoleId);
     const { fetch: fetchSecretId, loading: secretIdLoading } = useRequest(postAppSecretId);
 
-    if (!user)
+    if (!user) {
         return (
-            <div className="flex h-full w-full overflow-auto p-[30px_34px] max-[760px]:p-[20px_14px]">
-                <VaultAuthPartial />
+            <div className="flex h-full w-full overflow-auto p-[30px_34px] text-sm text-[#7a8798] max-[760px]:p-[20px_14px]">
+                Vault 로그인을 확인하고 있습니다...
             </div>
         );
+    }
 
     const handleGetRoleId = () => {
         setError('');

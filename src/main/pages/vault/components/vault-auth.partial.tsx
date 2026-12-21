@@ -1,10 +1,11 @@
 import { postUserpassLogin } from '@apis/vault/userpass.api';
 import type { UserpassLogin } from '@apis/vault/userpass.model';
+import { parseVaultLoginResponse } from '@apis/vault/vault.util';
 import useRequest from '@hooks/use-request';
 import { useVaultTokenStore } from '@hooks/use-vault-token-store';
 import { useState } from 'react';
 
-export default function VaultAuthPartial() {
+export default function VaultAuthPartial({ onSuccess }: { onSuccess?: () => void }) {
     const [credentials, setCredentials] = useState<UserpassLogin>({ username: '', password: '' });
     const [error, setError] = useState('');
     const { fetch: login, loading } = useRequest(postUserpassLogin);
@@ -14,12 +15,14 @@ export default function VaultAuthPartial() {
         event.preventDefault();
         setError('');
         login({ body: credentials })
-            .then((token) => {
-                if (!token) {
+            .then((response) => {
+                const loginResult = parseVaultLoginResponse(response);
+                if (!loginResult) {
                     setError('로그인 응답에서 토큰을 받지 못했습니다.');
                     return;
                 }
-                setUser(credentials.username, token);
+                setUser(credentials.username, loginResult.token, loginResult.expiresAtMs);
+                onSuccess?.();
             })
             .catch(() => setError('로그인에 실패했습니다. 사용자 이름과 비밀번호를 확인해 주세요.'));
     };
