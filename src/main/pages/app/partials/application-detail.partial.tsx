@@ -498,6 +498,8 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                         containerSrl: getNumber(formData, 'containerSrl'),
                         volumeSrl: getNumber(formData, 'volumeSrl'),
                         path: getText(formData, 'path'),
+                        subPath: getText(formData, 'subPath') || null,
+                        readOnly: formData.get('readOnly') === 'on',
                     };
                     await saveVolumeMount.request({ body });
                 }

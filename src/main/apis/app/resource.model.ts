@@ -48,6 +48,8 @@ export interface VolumeMount {
     containerSrl: number;
     volumeSrl: number;
     path: string;
+    subPath: string;
+    readOnly: boolean;
 }
 
 export interface Volume {
@@ -157,4 +159,6 @@ export interface VolumeMountSave {
     containerSrl: number;
     volumeSrl: number;
     path: string;
+    subPath: string | null;
+    readOnly: boolean;
 }

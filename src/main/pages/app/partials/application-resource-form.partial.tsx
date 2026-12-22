@@ -486,6 +486,21 @@ export default function ApplicationResourceForm({
                         placeholder="/app/config"
                         required
                     />
+                    <Field
+                        label="볼륨 하위 경로 (선택)"
+                        name="subPath"
+                        defaultValue={initial?.volumeMount?.subPath ?? ''}
+                        placeholder="config/application.yml"
+                    />
+                    <label className="flex items-center gap-2 text-sm text-[#52604d]">
+                        <input
+                            type="checkbox"
+                            name="readOnly"
+                            defaultChecked={initial?.volumeMount?.readOnly ?? false}
+                            className="h-4 w-4 rounded border-[#dfe7da] accent-[#6f8a61]"
+                        />
+                        읽기 전용으로 마운트
+                    </label>
                     {(volumes.length === 0 || containers.length === 0) && (
                         <p className="text-xs leading-5 text-[#b07766]">
                             마운트를 추가하려면 먼저 볼륨과 컨테이너를 등록해주세요.
