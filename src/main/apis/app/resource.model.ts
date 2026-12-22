@@ -95,7 +95,7 @@ export interface SecretStorageSave {
     formType: SecretFormType;
 }
 
-export type VolumeSourceType = 'CONFIG_MAP' | 'SECRET' | 'EMPTY_DIR';
+export type VolumeSourceType = 'CONFIG_MAP' | 'SECRET' | 'EMPTY_DIR' | 'PERSISTENT_VOLUME_CLAIM';
 
 export interface VolumeSave {
     name: string;

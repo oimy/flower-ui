@@ -411,6 +411,7 @@ export default function ApplicationResourceForm({
                             ['CONFIG_MAP', 'ConfigMap'],
                             ['SECRET', 'Secret'],
                             ['EMPTY_DIR', 'Empty Directory'],
+                            ['PERSISTENT_VOLUME_CLAIM', 'Persistent Volume Claim'],
                         ]}
                     />
                     <Field label="서브 이름" name="sourceName" defaultValue={initial?.volume?.sourceName} required />

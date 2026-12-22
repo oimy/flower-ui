@@ -287,7 +287,8 @@ function getServiceType(value: string): ServiceType {
 }
 
 function getVolumeSourceType(value: string): VolumeSourceType {
-    if (value === 'CONFIG_MAP' || value === 'SECRET' || value === 'EMPTY_DIR') return value;
+    if (value === 'CONFIG_MAP' || value === 'SECRET' || value === 'EMPTY_DIR' || value === 'PERSISTENT_VOLUME_CLAIM')
+        return value;
     throw new Error('올바른 볼륨 소스 유형을 선택해주세요.');
 }
 
