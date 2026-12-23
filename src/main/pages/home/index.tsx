@@ -1,67 +1,45 @@
-import BellSvg from '@assets/icon/bell.svg?react';
-import SearchSvg from '@assets/icon/search.svg?react';
 import LogoSvg from '@assets/logo.svg?react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { Activity, ArrowUpRight, GitBranch, Rocket, Sprout } from 'lucide-react';
-import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Activity, ArrowUpRight, KeyRound, Rocket, Sprout } from 'lucide-react';
+import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import FirefliesPartial from './partials/fireflies.partial';
 import FlowerPartial from './partials/flower.partial';
-
-interface DescriptionProps {
-    children: ReactNode;
-    description: string;
-    className?: string;
-}
-
-function Description({ children, description, className = '' }: DescriptionProps) {
-    const [isVisible, setIsVisible] = useState(false);
-    const [position, setPosition] = useState({ x: 0, y: 0 });
-
-    const updatePosition = (event: PointerEvent<HTMLDivElement>) => {
-        setPosition({
-            x: Math.min(event.clientX + 18, window.innerWidth - 232),
-            y: Math.min(event.clientY + 18, window.innerHeight - 96),
-        });
-    };
-
-    return (
-        <div
-            className={className}
-            onPointerEnter={(event) => {
-                updatePosition(event);
-                setIsVisible(true);
-            }}
-            onPointerMove={updatePosition}
-            onPointerLeave={() => setIsVisible(false)}
-        >
-            {children}
-            {isVisible &&
-                createPortal(
-                    <div
-                        role="tooltip"
-                        className="pointer-events-none fixed z-100 max-w-55 rounded-2xl bg-[#384437] px-4 py-3 text-xs leading-5 text-white shadow-[0_16px_44px_rgba(54,68,55,0.22)]"
-                        style={{ left: position.x, top: position.y }}
-                    >
-                        {description}
-                    </div>,
-                    document.body,
-                )}
-        </div>
-    );
-}
+import LatestJobsPartial from './partials/latest-jobs.partial';
 
 const FLOWER_MENU_ITEMS = [
-    { label: '파이프라인', caption: '전체 흐름 보기', href: '/', icon: GitBranch, color: '#78916e' },
-    { label: '빌드 정원', caption: '성장 상태 확인', href: '/build', icon: Sprout, color: '#b29a55' },
-    { label: '배포 기록', caption: '피어난 배포 보기', href: '/deploy', icon: Rocket, color: '#6f8da5' },
     {
-        label: '어플리케이션',
+        label: '애플리케이션',
         caption: '자원 관리하기',
         href: '/app',
         icon: Activity,
         color: '#a27e91',
+        positionClass: 'md:left-[5%] md:top-[26%]',
+    },
+    {
+        label: '빌드 정원',
+        caption: '성장 상태 확인',
+        href: '/build',
+        icon: Sprout,
+        color: '#b29a55',
+        positionClass: 'md:right-[5%] md:top-[26%]',
+    },
+    {
+        label: '배포 정원',
+        caption: '피어난 배포 보기',
+        href: '/deploy',
+        icon: Rocket,
+        color: '#6f8da5',
+        positionClass: 'md:left-[5%] md:top-[62%]',
+    },
+    {
+        label: '시크릿',
+        caption: 'Vault 앱 관리하기',
+        href: '/secret',
+        icon: KeyRound,
+        color: '#78916e',
+        positionClass: 'md:right-[5%] md:top-[62%]',
     },
 ];
 const MOBILE_VIEWPORT_QUERY = '(max-width: 767px)';
@@ -190,46 +168,13 @@ export default function HomePage() {
             />
             <header className="relative z-30 h-20">
                 <div className="mx-auto flex h-full max-w-295 items-center justify-between px-6 lg:px-8">
-                    <a href="/" className="flex items-center gap-3" aria-label="Flower 홈">
+                    <Link to="/" className="flex items-center gap-3" aria-label="Flower 홈">
                         <LogoSvg className="h-10 w-10" aria-hidden="true" />
-                    </a>
-
-                    <div className="flex items-center gap-2">
-                        <Description description="파이프라인을 검색합니다." className="inline-flex">
-                            <button
-                                type="button"
-                                className={`grid h-10 w-10 place-items-center rounded-full transition-colors ${
-                                    isFlowerOpen
-                                        ? 'text-[#748071] hover:bg-[#edf1e8]'
-                                        : 'text-white/75 hover:bg-white/10'
-                                }`}
-                                aria-label="검색"
-                            >
-                                <SearchSvg className="h-4 w-4" />
-                            </button>
-                        </Description>
-                        <Description description="배포 알림을 확인합니다." className="inline-flex">
-                            <button
-                                type="button"
-                                className={`relative grid h-10 w-10 place-items-center rounded-full transition-colors ${
-                                    isFlowerOpen
-                                        ? 'text-[#748071] hover:bg-[#edf1e8]'
-                                        : 'text-white/75 hover:bg-white/10'
-                                }`}
-                                aria-label="알림"
-                            >
-                                <BellSvg className="h-4 w-4" />
-                                <span className="status-dot absolute right-2.5 top-2 h-1.5 w-1.5 rounded-full bg-[#d48f83]" />
-                            </button>
-                        </Description>
-                    </div>
+                    </Link>
                 </div>
             </header>
 
-            <main
-                id="pipelines"
-                className="relative z-10 mx-auto min-h-[calc(100vh-5rem)] max-w-295 overflow-hidden px-6 lg:px-8"
-            >
+            <main className="relative z-10 mx-auto min-h-[calc(100vh-5rem)] max-w-295 overflow-hidden px-6 lg:px-8">
                 <FlowerPartial scale={flowerScale} onToggle={handleFlowerToggle} />
 
                 {isFlowerOpen && (
@@ -238,94 +183,37 @@ export default function HomePage() {
                             className="pointer-events-none absolute inset-x-3 top-5 z-40 flex flex-wrap justify-center gap-2 md:inset-0 md:block"
                             aria-label="Flower 메뉴"
                         >
-                            {FLOWER_MENU_ITEMS.map(({ label, caption, href, icon: Icon, color }, index) => {
-                                const desktopPosition = [
-                                    'md:left-[5%] md:top-[26%]',
-                                    'md:right-[5%] md:top-[26%]',
-                                    'md:left-[5%] md:top-[59%]',
-                                    'md:right-[5%] md:top-[59%]',
-                                ][index];
-
-                                return (
-                                    <Description
-                                        key={label}
-                                        description={caption}
-                                        className={`bloom-menu-item pointer-events-auto md:absolute ${desktopPosition}`}
+                            {FLOWER_MENU_ITEMS.map(({ label, caption, href, icon: Icon, color, positionClass }) => (
+                                <div
+                                    key={href}
+                                    className={`bloom-menu-item pointer-events-auto md:absolute ${positionClass}`}
+                                >
+                                    <Link
+                                        to={href}
+                                        className="group flex items-center gap-3 rounded-full bg-white/85 px-4 py-2.5 text-[#455141] shadow-[0_14px_38px_rgba(74,91,67,0.12)] backdrop-blur-xl transition-transform hover:-translate-y-1 motion-reduce:transition-none"
                                     >
-                                        <a
-                                            href={href}
-                                            className="group flex items-center gap-3 rounded-full bg-white/85 px-4 py-2.5 text-[#455141] shadow-[0_14px_38px_rgba(74,91,67,0.12)] backdrop-blur-xl transition-transform hover:-translate-y-1"
+                                        <span
+                                            className="grid h-9 w-9 place-items-center rounded-full bg-[#f3f5ef]"
+                                            style={{ color }}
                                         >
-                                            <span
-                                                className="grid h-9 w-9 place-items-center rounded-full bg-[#f3f5ef]"
-                                                style={{ color }}
-                                            >
-                                                <Icon className="h-4 w-4" />
+                                            <Icon className="h-4 w-4" aria-hidden="true" />
+                                        </span>
+                                        <span>
+                                            <span className="block text-sm font-bold">{label}</span>
+                                            <span className="mt-0.5 hidden text-xs text-[#626c5b] sm:block">
+                                                {caption}
                                             </span>
-                                            <span>
-                                                <span className="block text-xs font-bold">{label}</span>
-                                                <span className="mt-0.5 block text-[10px] text-[#949b90]">
-                                                    {caption}
-                                                </span>
-                                            </span>
-                                            <ArrowUpRight className="ml-1 h-3.5 w-3.5 text-[#a2aa9c] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                                        </a>
-                                    </Description>
-                                );
-                            })}
+                                        </span>
+                                        <ArrowUpRight
+                                            className="ml-1 hidden h-3.5 w-3.5 text-[#7c8575] sm:block"
+                                            aria-hidden="true"
+                                        />
+                                    </Link>
+                                </div>
+                            ))}
                         </nav>
 
-                        <section
-                            className="absolute inset-x-3 bottom-4 z-20 grid grid-cols-2 gap-2 md:inset-0 md:block"
-                            aria-label="배포 현황"
-                        >
-                            <Description
-                                description="현재 진행 중인 소스 빌드의 상태입니다."
-                                className="bloom-panel rounded-3xl bg-white/80 p-4 shadow-[0_18px_48px_rgba(74,91,67,0.12)] backdrop-blur-xl md:absolute md:left-[3%] md:top-[42%] md:w-60 md:p-5"
-                            >
-                                <article id="pipeline-panel">
-                                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#98a18f]">
-                                        Growing now
-                                    </p>
-                                    <div className="mt-2 flex items-center justify-between gap-2">
-                                        <h2 id="build-panel" className="text-sm font-bold text-[#455141]">
-                                            flower-ui
-                                        </h2>
-                                        <span className="rounded-full bg-[#f4f0dc] px-2 py-1 text-[9px] font-semibold text-[#9b8750]">
-                                            BUILD
-                                        </span>
-                                    </div>
-                                    <p className="mt-1 text-[10px] text-[#92998d]">main 브랜치가 자라는 중이에요</p>
-                                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#edf0e9]">
-                                        <div className="h-full w-[72%] rounded-full bg-linear-to-r from-[#b8cba9] to-[#849b75]" />
-                                    </div>
-                                </article>
-                            </Description>
-
-                            <Description
-                                description="최근 배포 환경의 상태를 요약합니다."
-                                className="bloom-panel rounded-3xl bg-white/80 p-4 shadow-[0_18px_48px_rgba(74,91,67,0.12)] backdrop-blur-xl md:absolute md:right-[3%] md:top-[42%] md:w-60 md:p-5"
-                            >
-                                <article id="activity-panel">
-                                    <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#98a18f]">
-                                        Just bloomed
-                                    </p>
-                                    <div className="mt-2 flex items-center gap-2">
-                                        <span className="relative flex h-2.5 w-2.5">
-                                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#9ab18c] opacity-40" />
-                                            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#86a477]" />
-                                        </span>
-                                        <h2 id="deploy-panel" className="text-sm font-bold text-[#455141]">
-                                            Production
-                                        </h2>
-                                    </div>
-                                    <p className="mt-2 text-[10px] leading-4 text-[#92998d]">
-                                        정원이 건강하게 피어 있어요.
-                                    </p>
-                                    <p className="mt-3 text-[10px] font-semibold text-[#718568]">배포 상태 · 정상</p>
-                                </article>
-                            </Description>
-                        </section>
+                        <LatestJobsPartial />
                     </>
                 )}
             </main>

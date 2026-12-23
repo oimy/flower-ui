@@ -9,7 +9,7 @@ const LEAF_ANGLE_OFFSET = -45;
 export default function FlowerPartial({ scale, onToggle }: { scale: number; onToggle: (isOn: boolean) => void }) {
     const [isSpread, setIsSpread] = useState<boolean>(false);
 
-    const flowerRef = useRef<HTMLDivElement>(null);
+    const flowerRef = useRef<HTMLButtonElement>(null);
     const spreadDistance = 100 * scale;
     const offsetX = 30;
     const offsetY = -100;
@@ -104,12 +104,12 @@ export default function FlowerPartial({ scale, onToggle }: { scale: number; onTo
     }, [gatherLeaves, isSpread, onToggle, spreadLeaves]);
 
     return (
-        <div
+        <button
+            type="button"
             ref={flowerRef}
-            className="flower-toggle absolute left-1/2 top-[48%] z-30 h-97.5 w-97.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer"
-            role="button"
-            tabIndex={0}
-            aria-label="호버하거나 포커스하여 여덟 잎 꽃을 펼치기"
+            className="flower-toggle absolute left-1/2 top-[48%] z-30 h-97.5 w-97.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full outline-none focus-visible:ring-4 focus-visible:ring-[#8da47e]/60"
+            aria-expanded={isSpread}
+            aria-label={isSpread ? '꽃을 접고 메뉴 닫기' : '꽃을 펼치고 메뉴 열기'}
             onClick={() => setIsSpread((prev) => !prev)}
         >
             {LEAF_COLORS.map((color, index) => (
@@ -120,6 +120,6 @@ export default function FlowerPartial({ scale, onToggle }: { scale: number; onTo
                     data-leaf-index={index}
                 />
             ))}
-        </div>
+        </button>
     );
 }
