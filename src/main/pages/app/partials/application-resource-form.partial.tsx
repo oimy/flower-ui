@@ -8,7 +8,8 @@ import type {
     Volume,
     VolumeMount,
 } from '@apis/app/resource.model';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
+import { asRecord } from './application-resource-form-data';
 
 export type ResourceFormKind =
     | 'project'
@@ -47,16 +48,10 @@ interface ApplicationResourceFormProps {
 
 const FIELD_STYLE =
     'mt-1.5 w-full rounded-xl border border-[#dfe7da] bg-white px-3 py-2.5 text-sm text-[#374234] outline-none transition focus:border-[#8da47e] focus:ring-4 focus:ring-[#e8efe2]';
-const LABEL_STYLE = 'block mt-1 text-xs font-semibold text-[#687463]';
+const LABEL_STYLE = 'block mt-1 text-xs font-semibold text-[#626d5d]';
 
 function linesToText(lines: string[] | undefined): string {
     return lines?.join('\n') ?? '';
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-    return value !== null && typeof value === 'object' && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : {};
 }
 
 function getNestedValue(map: Record<string, unknown> | undefined, ...keys: string[]): unknown {
@@ -100,7 +95,7 @@ export default function ApplicationResourceForm({
     const [isRollingUpdateEnabled, setIsRollingUpdateEnabled] = useState(
         getNestedText(initial?.deploymentEtcMap, 'strategy', 'type') === 'RollingUpdate',
     );
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         onSubmit(new FormData(event.currentTarget));
     };
@@ -146,11 +141,11 @@ export default function ApplicationResourceForm({
                         defaultValue={JSON.stringify(getNonRollingUpdateSettings(initial?.deploymentEtcMap), null, 2)}
                         placeholder={'{\n  "revisionHistoryLimit": 5\n}'}
                     />
-                    <p className="-mt-3 text-[11px] leading-5 text-[#899283]">
+                    <p className="-mt-3 text-xs leading-5 text-[#636a5f]">
                         RollingUpdate 전략은 아래 옵션에서 설정합니다. 그 외 추가 설정을 JSON 객체로 입력하세요.
                     </p>
                     <fieldset className="space-y-3 rounded-2xl bg-[#f3f5f0] p-4">
-                        <legend className="px-1 text-xs font-semibold text-[#687463]">RollingUpdate 전략</legend>
+                        <legend className="px-1 text-xs font-semibold text-[#626d5d]">RollingUpdate 전략</legend>
                         <div className="flex flex-wrap gap-5">
                             <label className="flex items-center gap-2 text-sm text-[#52604d]">
                                 <input
@@ -222,7 +217,7 @@ export default function ApplicationResourceForm({
                         defaultValue={linesToText(initial?.container?.args)}
                     />
                     <fieldset className="space-y-1 rounded-2xl bg-[#f3f5f0] p-4">
-                        <p className="mb-2 text-sm font-bold text-[#53604e99]">리소스 요청 및 제한</p>
+                        <p className="mb-2 text-sm font-bold text-[#53604e]">리소스 요청 및 제한</p>
                         <div className="grid gap-3 sm:grid-cols-2">
                             <Field
                                 label="요청 CPU"
@@ -249,16 +244,16 @@ export default function ApplicationResourceForm({
                                 placeholder="128Mi"
                             />
                         </div>
-                        <p className="text-[11px] leading-5 text-[#899283]">
+                        <p className="text-xs leading-5 text-[#636a5f]">
                             CPU는 50m, 메모리는 64Mi처럼 Kubernetes 단위를 입력할 수 있습니다.
                         </p>
                     </fieldset>
 
                     <fieldset className="space-y-4 rounded-2xl bg-[#f3f5f0] p-4">
-                        <p className="mb-2 text-sm font-bold text-[#53604e99]">헬스 프로브</p>
+                        <p className="mb-2 text-sm font-bold text-[#53604e]">헬스 프로브</p>
                         {(['startupProbe', 'readinessProbe', 'livenessProbe'] as const).map((probeName) => (
                             <div key={probeName} className="space-y-1">
-                                <h4 className="text-xs font-semibold text-[#687463]">
+                                <h4 className="text-xs font-semibold text-[#626d5d]">
                                     {probeName.replace('Probe', '')}
                                 </h4>
                                 <div className="grid gap-3 sm:grid-cols-2">
@@ -277,7 +272,12 @@ export default function ApplicationResourceForm({
                                         label="포트"
                                         name={`probe.${probeName}.httpGet.port`}
                                         type="text"
-                                        defaultValue={'http'}
+                                        defaultValue={getNestedText(
+                                            initial?.container?.probeMap,
+                                            probeName,
+                                            'httpGet',
+                                            'port',
+                                        )}
                                         placeholder="http"
                                     />
                                 </div>
@@ -316,7 +316,7 @@ export default function ApplicationResourceForm({
                                         )}
                                     />
                                     <Field
-                                        label="실패 횟수 제한 (초)"
+                                        label="실패 횟수 제한 (회)"
                                         name={`probe.${probeName}.failureThreshold`}
                                         type="number"
                                         min={1}
@@ -332,7 +332,7 @@ export default function ApplicationResourceForm({
                     </fieldset>
 
                     <fieldset className="space-y-3 rounded-2xl bg-[#f3f5f0] p-4">
-                        <p className="mb-2 text-sm font-bold text-[#53604e99]">정책 및 포트</p>
+                        <p className="mb-2 text-sm font-bold text-[#53604e]">정책 및 포트</p>
                         <SelectField
                             label="이미지 풀 정책"
                             name="imagePullPolicy"
@@ -502,7 +502,7 @@ export default function ApplicationResourceForm({
                         읽기 전용으로 마운트
                     </label>
                     {(volumes.length === 0 || containers.length === 0) && (
-                        <p className="text-xs leading-5 text-[#b07766]">
+                        <p className="text-xs leading-5 text-[#8a5d50]">
                             마운트를 추가하려면 먼저 볼륨과 컨테이너를 등록해주세요.
                         </p>
                     )}
@@ -513,14 +513,14 @@ export default function ApplicationResourceForm({
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="rounded-full px-4 py-2.5 text-xs font-semibold text-[#788174] transition hover:bg-[#f1f4ee]"
+                    className="rounded-full px-4 py-2.5 text-xs font-semibold text-[#646c61] transition hover:bg-[#f1f4ee]"
                 >
                     취소
                 </button>
                 <button
                     type="submit"
                     disabled={isSaving || (kind === 'volume-mount' && (!volumes.length || !containers.length))}
-                    className="rounded-full bg-[#6f8a61] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#5e7852] disabled:cursor-wait disabled:opacity-60"
+                    className="rounded-full bg-[#5f7952] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4f6744] disabled:cursor-wait disabled:opacity-60"
                 >
                     {isSaving ? '저장 중…' : initial ? '변경 내용 저장' : '자원 추가'}
                 </button>

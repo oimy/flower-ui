@@ -49,7 +49,7 @@ export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmi
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-[#8b9784]">기본 정보</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-[#636b5e]">기본 정보</p>
             <div className="grid gap-4 sm:grid-cols-3">
                 <label className="space-y-1.5 text-sm font-medium text-[#52604d]">
                     <Tooltip content="대쉬(-)로 구분하며, '이름-역할'로 만들어야 합니다">애플리케이션 이름</Tooltip>
@@ -105,10 +105,10 @@ export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmi
 
             <div className="h-px bg-[#edf0e9]" />
             <div>
-                <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-[#8b9784]">형상 관리</p>
+                <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-[#636b5e]">형상 관리</p>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <label className="space-y-1.5 text-sm font-medium text-[#52604d]">
-                        <Tooltip content="'git@github.com:{프로젝트 이름}/{프로젝트 소유자}.git' 처럼 읽습니다.">
+                        <Tooltip content="'git@github.com:{프로젝트 소유자}/{프로젝트 이름}.git' 처럼 읽습니다.">
                             프로젝트 이름
                         </Tooltip>
                         <input
@@ -154,7 +154,7 @@ export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmi
 
             <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-1.5 text-sm font-medium text-[#52604d]">
-                    시작 명령어 <span className="font-normal text-[#9aa294]">(줄마다 하나씩)</span>
+                    시작 명령어 <span className="font-normal text-[#656a61]">(줄마다 하나씩)</span>
                     <textarea
                         name="entrypoints"
                         rows={3}
@@ -163,7 +163,7 @@ export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmi
                     />
                 </label>
                 <label className="space-y-1.5 text-sm font-medium text-[#52604d]">
-                    인자 <span className="font-normal text-[#9aa294]">(줄마다 하나씩)</span>
+                    인자 <span className="font-normal text-[#656a61]">(줄마다 하나씩)</span>
                     <textarea
                         name="args"
                         rows={3}
@@ -174,7 +174,7 @@ export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmi
             </div>
 
             <label className="block space-y-1.5 text-sm font-medium text-[#52604d]">
-                설명 <span className="font-normal text-[#9aa294]">(선택)</span>
+                설명 <span className="font-normal text-[#656a61]">(선택)</span>
                 <textarea
                     name="comment"
                     rows={2}
@@ -188,14 +188,14 @@ export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmi
                 <button
                     type="button"
                     onClick={onCancel}
-                    className="rounded-full px-5 py-3 text-sm font-semibold text-[#788174] transition hover:bg-[#f1f4ee]"
+                    className="rounded-full px-5 py-3 text-sm font-semibold text-[#646c61] transition hover:bg-[#f1f4ee]"
                 >
                     취소
                 </button>
                 <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="rounded-full bg-[#6f8a61] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#5e7852] disabled:cursor-wait disabled:opacity-60"
+                    className="rounded-full bg-[#5f7952] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#4f6744] disabled:cursor-wait disabled:opacity-60"
                 >
                     {isSubmitting ? '정원을 준비하는 중…' : '애플리케이션 만들기'}
                 </button>
