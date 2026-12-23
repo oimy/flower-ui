@@ -22,7 +22,7 @@ export default function VaultAppRolePage() {
 
     if (!user) {
         return (
-            <div className="flex h-full w-full overflow-auto p-[30px_34px] text-sm text-[#7a8798] max-[760px]:p-[20px_14px]">
+            <div className="flex h-full w-full overflow-auto p-[30px_34px] text-sm text-[#606a77] max-[760px]:p-[20px_14px]">
                 Vault 로그인을 확인하고 있습니다...
             </div>
         );
@@ -39,7 +39,7 @@ export default function VaultAppRolePage() {
             })
             .catch((requestError: unknown) => {
                 if (isAxiosError(requestError) && requestError.response?.status === 401) clearToken();
-                setError('Role ID를 가져오지 못했습니다. 어플리케이션 이름과 토큰을 확인해 주세요.');
+                setError('Role ID를 가져오지 못했습니다. 애플리케이션 이름과 토큰을 확인해 주세요.');
             });
     };
 
@@ -54,7 +54,7 @@ export default function VaultAppRolePage() {
             })
             .catch((requestError: unknown) => {
                 if (isAxiosError(requestError) && requestError.response?.status === 401) clearToken();
-                setError('Secret ID를 발급하지 못했습니다. 어플리케이션 이름과 토큰을 확인해 주세요.');
+                setError('Secret ID를 발급하지 못했습니다. 애플리케이션 이름과 토큰을 확인해 주세요.');
             });
     };
 
@@ -71,16 +71,16 @@ export default function VaultAppRolePage() {
     return (
         <section className="flex h-full w-full flex-col gap-6 overflow-auto p-[30px_34px] text-[#202b3c] max-[760px]:gap-4.5 max-[760px]:p-[20px_14px]">
             <header>
-                <p className="mb-1 text-[11px] font-bold tracking-[1.5px] text-[#7a8aa0]">VAULT</p>
+                <p className="mb-1 text-xs font-bold tracking-[1.5px] text-[#5e6a7b]">VAULT</p>
                 <h1 className="m-0 text-[25px] font-bold tracking-[-0.8px] text-[#182538]">AppRole 인증 정보</h1>
-                <p className="mt-2 text-[13px] text-[#7a8798]">
-                    어플리케이션의 Role ID와 Secret ID를 발급하고 복사합니다.
+                <p className="mt-2 text-[13px] text-[#606a77]">
+                    애플리케이션의 Role ID와 Secret ID를 발급하고 복사합니다.
                 </p>
             </header>
 
             <section className="flex max-w-180 flex-col gap-5 rounded-2xl border border-[#e8edf3] bg-white p-5 shadow-[0_4px_16px_rgb(22_46_78/3%)]">
-                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#5d6c80]">
-                    어플리케이션 이름
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#5b6a7d]">
+                    애플리케이션 이름
                     <input
                         className={fieldClass}
                         value={applicationName}
@@ -115,11 +115,11 @@ export default function VaultAppRolePage() {
                 {roleId && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#edf0f4] bg-[#fbfcfe] p-3">
                         <div className="min-w-0">
-                            <p className="mb-1 text-[11px] font-semibold text-[#7a8798]">Role ID</p>
+                            <p className="mb-1 text-xs font-semibold text-[#606a77]">Role ID</p>
                             <code className="break-all text-sm text-[#34445a]">{roleId}</code>
                         </div>
                         <button
-                            className="min-h-8 shrink-0 rounded-lg border border-[#e1e7ef] bg-white px-3 text-xs font-semibold text-[#63748b]"
+                            className="min-h-8 shrink-0 rounded-lg border border-[#e1e7ef] bg-white px-3 text-xs font-semibold text-[#5b6b80]"
                             type="button"
                             onClick={() => void handleCopy(roleId, 'role')}
                         >
@@ -130,11 +130,11 @@ export default function VaultAppRolePage() {
                 {secretId && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#edf0f4] bg-[#fbfcfe] p-3">
                         <div className="min-w-0">
-                            <p className="mb-1 text-[11px] font-semibold text-[#7a8798]">Secret ID</p>
+                            <p className="mb-1 text-xs font-semibold text-[#606a77]">Secret ID</p>
                             <code className="break-all text-sm text-[#34445a]">{secretId}</code>
                         </div>
                         <button
-                            className="min-h-8 shrink-0 rounded-lg border border-[#e1e7ef] bg-white px-3 text-xs font-semibold text-[#63748b]"
+                            className="min-h-8 shrink-0 rounded-lg border border-[#e1e7ef] bg-white px-3 text-xs font-semibold text-[#5b6b80]"
                             type="button"
                             onClick={() => void handleCopy(secretId, 'secret')}
                         >
@@ -143,13 +143,13 @@ export default function VaultAppRolePage() {
                     </div>
                 )}
                 {error && (
-                    <p className="m-0 text-xs text-[#b94d48]" role="alert">
+                    <p className="m-0 text-xs text-[#ae4844]" role="alert">
                         {error}
                     </p>
                 )}
             </section>
             <button
-                className="w-fit rounded-lg border border-[#e1e7ef] bg-white px-3 py-2 text-xs font-semibold text-[#63748b]"
+                className="w-fit rounded-lg border border-[#e1e7ef] bg-white px-3 py-2 text-xs font-semibold text-[#5b6b80]"
                 type="button"
                 onClick={clearToken}
             >
