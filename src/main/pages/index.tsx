@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
-import useMount from '../hooks/use-mount.ts';
+import { useEffect, type ReactNode } from 'react';
 
 export default function Page({ title, children }: { title: string; children: ReactNode }) {
-    useMount(() => {
+    useEffect(() => {
         document.title = title;
-    });
+    }, [title]);
 
-    return <main className="w-full h-full overflow-auto bg-mist">{children}</main>;
+    return <div className="h-full w-full overflow-auto bg-[#fbfbfb]">{children}</div>;
 }
