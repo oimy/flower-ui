@@ -1,5 +1,5 @@
 import axios, { type AxiosInstance } from 'axios';
-import { handleError, handleSuccess } from './api-request.handler.ts';
+import { handleError } from './api-request.handler.ts';
 import type { ApiRequest, ApiRequestArgumentType, ApiRequestMethod } from './api-request.model.ts';
 
 export class ApiRequestBuilder<P extends Record<string, unknown>, Q, B, R> {
@@ -140,7 +140,7 @@ export const createApiRequestBuilder = ({
     header?: Record<string, string>;
 }) => {
     const api: AxiosInstance = axios.create({ baseURL: baseUrl });
-    api.interceptors.response.use(handleSuccess, handleError);
+    api.interceptors.response.use(undefined, handleError);
 
     return new ApiRequestBuilder<Record<string, unknown>, undefined, undefined, unknown>(
         api,
