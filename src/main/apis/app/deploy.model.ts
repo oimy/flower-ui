@@ -1,7 +1,8 @@
-export type JobStatus = 'PENDING' | 'PROGRESS' | 'SUCCESS' | 'FAIL';
+import type { JobStatus } from './job.model';
 
 export type DeployStep =
     | 'PENDING'
+    | 'WAITING'
     | 'RUNNING'
     | 'SUCCEEDED'
     | 'FAILED'
