@@ -2,23 +2,21 @@ import { deleteApplication, getApplicationList, postApplication } from '@apis/va
 import type { ApplicationCreate } from '@apis/vault/application.model';
 import { getUserpassList } from '@apis/vault/userpass.api';
 import { getTokenHeader } from '@apis/vault/vault.util';
+import PageHeader from '@components/page-header';
 import Tooltip from '@components/tooltip';
 import useRequest from '@hooks/use-request';
 import useVaultAuthRequired from '@hooks/use-vault-auth-required';
 import { useVaultTokenStore } from '@hooks/use-vault-token-store';
 import { isAxiosError } from 'axios';
-import { useEffect, useMemo, useState } from 'react';
+import { KeyRound } from 'lucide-react';
+import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 
-const SELF_USER_TOOLTIP = '본인은 새로운 어플리케이션에 무조건 등록되어 있어야 합니다';
-
-const pageClass =
-    'flex h-full w-full flex-col gap-6 overflow-auto p-[30px_34px] text-[#202b3c] max-[760px]:gap-[18px] max-[760px]:p-[20px_14px]';
-const fieldClass =
-    'w-full rounded-lg border border-[#e2e8ef] bg-[#fbfcfe] px-3 py-2.5 text-sm text-[#29374a] outline-none focus:border-[#9dbcf0]';
+const SELF_USER_TOOLTIP = '본인은 새로운 애플리케이션에 무조건 등록되어 있어야 합니다';
 
 export default function VaultApplicationPage() {
     const user = useVaultAuthRequired();
     const clearToken = useVaultTokenStore((state) => state.clearToken);
+    const requireVaultAuth = useVaultTokenStore((state) => state.requireVaultAuth);
     const [applicationName, setApplicationName] = useState('');
     const [usernames, setUsernames] = useState<string[]>([]);
     const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
@@ -31,37 +29,35 @@ export default function VaultApplicationPage() {
     const { fetch: createApplication, loading: creating } = useRequest(postApplication);
     const { fetch: removeApplication } = useRequest(deleteApplication);
 
-    useEffect(() => {
+    const loadVaultPage = useCallback(async () => {
         if (!user) return;
-        let isCurrent = true;
-        Promise.all([
-            fetchUserpassList({ headers: getTokenHeader(user.token) }),
-            fetchApplicationList({ headers: getTokenHeader(user.token) }),
-        ])
-            .then(([userpassList, applicationList]) => {
-                if (!isCurrent) return;
-                const availableUsernames = userpassList.data.keys;
-                setUsernames(availableUsernames);
-                setSelectedUsernames(availableUsernames.filter((username) => user.name === username));
-                setApplications(applicationList);
-                setError('');
-            })
-            .catch((requestError: unknown) => {
-                if (!isCurrent) return;
-                if (isAxiosError(requestError) && requestError.response?.status === 401) clearToken();
-                setError('Vault 목록을 불러오지 못했습니다. 토큰이 만료되었다면 다시 로그인해 주세요.');
-            });
-        return () => {
-            isCurrent = false;
-        };
+        const headers = getTokenHeader(user.token);
+        try {
+            const [userpassList, applicationList] = await Promise.all([
+                fetchUserpassList({ headers }),
+                fetchApplicationList({ headers }),
+            ]);
+            const availableUsernames = userpassList.data.keys;
+            setUsernames(availableUsernames);
+            setSelectedUsernames((current) =>
+                availableUsernames.filter((username) => username === user.name || current.includes(username)),
+            );
+            setApplications(applicationList);
+            setError('');
+        } catch (requestError) {
+            if (isAxiosError(requestError) && requestError.response?.status === 401) clearToken();
+            setError('Vault 목록을 불러오지 못했습니다. 새로고침하거나 다시 로그인해 주세요.');
+        }
     }, [clearToken, fetchApplicationList, fetchUserpassList, user]);
 
-    const applicationExists = useMemo(
-        () => applications.includes(applicationName.trim()),
-        [applicationName, applications],
-    );
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        void loadVaultPage();
+    }, [loadVaultPage]);
 
-    const handleCreate = (event: React.SubmitEvent<HTMLFormElement>) => {
+    const applicationExists = applications.includes(applicationName.trim());
+
+    const handleCreate = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!user) return;
         setError('');
@@ -75,20 +71,20 @@ export default function VaultApplicationPage() {
             body: payload,
         })
             .then(() => {
-                setNotice('어플리케이션을 생성했습니다.');
+                setNotice('애플리케이션을 생성했습니다.');
                 setApplicationName('');
-                setSelectedUsernames([]);
+                setSelectedUsernames([user.name]);
                 return fetchApplicationList({ headers: getTokenHeader(user.token) });
             })
             .then(setApplications)
             .catch((requestError: unknown) => {
                 if (isAxiosError(requestError) && requestError.response?.status === 401) clearToken();
-                setError('어플리케이션을 생성하거나 목록을 새로고침하지 못했습니다.');
+                setError('애플리케이션을 생성하거나 목록을 새로고침하지 못했습니다.');
             });
     };
 
     const handleDelete = (application: string) => {
-        if (!user || !window.confirm(`"${application}" 어플리케이션을 삭제할까요?`)) return;
+        if (!user || !window.confirm(`"${application}" 애플리케이션을 삭제할까요?`)) return;
         setError('');
         setNotice('');
         setDeletingApplication(application);
@@ -96,187 +92,194 @@ export default function VaultApplicationPage() {
             .then(() => fetchApplicationList({ headers: getTokenHeader(user.token) }))
             .then((applicationList) => {
                 setApplications(applicationList);
-                setNotice(`"${application}" 어플리케이션을 삭제했습니다.`);
+                setNotice(`"${application}" 애플리케이션을 삭제했습니다.`);
             })
             .catch((requestError: unknown) => {
                 if (isAxiosError(requestError) && requestError.response?.status === 401) clearToken();
-                setError('어플리케이션을 삭제하거나 목록을 새로고침하지 못했습니다.');
+                setError('애플리케이션을 삭제하거나 목록을 새로고침하지 못했습니다.');
             })
             .finally(() => setDeletingApplication(null));
     };
 
-    if (!user) {
-        return (
-            <div className={pageClass}>
-                <p className="text-sm text-[#7a8798]">Vault 로그인을 확인하고 있습니다...</p>
-            </div>
-        );
-    }
-
     return (
-        <section className={pageClass}>
-            <header>
-                <p className="mb-1 text-[11px] font-bold tracking-[1.5px] text-[#7a8aa0]">VAULT</p>
-                <h1 className="m-0 text-[25px] font-bold tracking-[-0.8px] text-[#182538]">어플리케이션 관리</h1>
-                <p className="mt-2 text-[13px] text-[#7a8798]">
-                    Vault 어플리케이션을 생성하고 등록된 목록을 확인합니다.
+        <div className="min-h-full bg-[#f7f9f5] text-[#354132]">
+            <PageHeader
+                title="시크릿"
+                isRefreshing={usersLoading || applicationsLoading}
+                onRefresh={() => void loadVaultPage()}
+            />
+            <main className="mx-auto max-w-295 px-5 py-8 sm:px-8 sm:py-12">
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">시크릿 정원</h1>
+                <p className="mt-3 max-w-xl text-sm leading-6 text-[#626c5b]">
+                    Vault 애플리케이션을 만들고 접근할 수 있는 사용자를 정하세요.
                 </p>
-            </header>
 
-            <div className="grid items-start gap-4 min-[900px]:grid-cols-2">
-                <div>
-                    <form
-                        className={
-                            'flex flex-col gap-4 rounded-2xl border border-[#e8edf3] bg-white p-5 shadow-[0_4px_16px_rgb(22_46_78/3%)]'
-                        }
-                        onSubmit={handleCreate}
-                    >
-                        <h2 className="m-0 text-base font-bold text-[#26364d]">새 어플리케이션</h2>
-                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#5d6c80]">
-                            어플리케이션 이름
-                            <input
-                                className={fieldClass}
-                                value={applicationName}
-                                onChange={(event) => {
-                                    setApplicationName(event.target.value);
-                                    setNotice('');
-                                }}
-                                required
-                            />
-                        </label>
-                        {applicationExists ? (
-                            <>
-                                <p
-                                    className="m-0 rounded-lg border border-[#f1dfb8] bg-[#ffebf7] px-3 py-2.5 text-xs leading-relaxed text-[#8c283e]"
-                                    role="status"
-                                >
-                                    해당 어플리케이션은 이미 존재합니다.
-                                </p>
-                            </>
-                        ) : (
+                {!user ? (
+                    <section className="mt-8 flex min-h-64 flex-col items-center justify-center rounded-[28px] bg-white p-6 text-center">
+                        <KeyRound className="h-8 w-8 text-[#738b6a]" aria-hidden="true" />
+                        <h2 className="mt-4 text-base font-bold">Vault 로그인이 필요합니다</h2>
+                        <p className="mt-2 text-sm text-[#626c5b]">로그인하면 애플리케이션 목록을 볼 수 있습니다.</p>
+                        <button
+                            type="button"
+                            onClick={requireVaultAuth}
+                            className="mt-5 rounded-full bg-[#5f7952] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#4f6744]"
+                        >
+                            Vault 로그인
+                        </button>
+                    </section>
+                ) : (
+                    <>
+                        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-[#626c5b]">
+                            <span>
+                                Vault 로그인됨: <strong>{user.name}</strong>
+                            </span>
                             <button
-                                className="min-h-10 rounded-lg bg-[#326fd2] px-4 text-sm font-semibold text-white disabled:opacity-50"
-                                type="submit"
-                                disabled={
-                                    creating ||
-                                    usersLoading ||
-                                    selectedUsernames.length === 0 ||
-                                    !applicationName.trim()
-                                }
+                                className="rounded-full px-3 py-2 text-xs font-semibold text-[#52604d] transition hover:bg-[#eff3eb]"
+                                type="button"
+                                onClick={clearToken}
                             >
-                                {creating ? '생성 중...' : '생성'}
+                                Vault 로그아웃
                             </button>
+                        </div>
+                        {error && (
+                            <p className="mt-3 rounded-xl bg-[#fbefec] px-4 py-3 text-sm text-[#8f4b42]" role="alert">
+                                {error}
+                            </p>
                         )}
-                    </form>
-                    <div
-                        className={
-                            'grid grid-cols-2 gap-4 rounded-2xl border border-[#e8edf3] bg-white p-5 shadow-[0_4px_16px_rgb(22_46_78/3%)]'
-                        }
-                    >
-                        <section>
-                            <div className="flex items-center justify-between gap-3">
-                                <h2 className="m-0 text-base font-bold text-[#26364d]">어플리케이션 목록</h2>
-                                <span className="rounded-full bg-[#f0f4fa] px-2.5 py-1 text-xs font-bold text-[#63748b]">
-                                    {applications.length}
-                                </span>
-                            </div>
-                            {applicationsLoading ? (
-                                <p className="m-0 text-xs text-[#8995a4]">목록을 불러오는 중...</p>
-                            ) : applications.length ? (
-                                <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                                    {applications.map((application) => (
-                                        <li
-                                            className="flex items-center justify-between gap-3 rounded-lg border border-[#edf0f4] px-3 py-2.5 text-sm text-[#39495f]"
-                                            key={application}
-                                        >
-                                            <span className="min-w-0 break-all">{application}</span>
-                                            <button
-                                                className="min-h-8 shrink-0 rounded-lg border border-[#f0d7d4] bg-white px-3 text-xs font-semibold text-[#b94d48] disabled:opacity-50"
-                                                type="button"
-                                                onClick={() => handleDelete(application)}
-                                                disabled={deletingApplication !== null}
-                                            >
-                                                {deletingApplication === application ? '삭제 중...' : '삭제'}
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : (
-                                <p className="m-0 py-5 text-center text-xs text-[#8995a4]">
-                                    등록된 어플리케이션이 없습니다.
-                                </p>
-                            )}
-                        </section>
-                        <section className="m-0 flex flex-col gap-2 border-0 p-0">
-                            <legend className="mb-2 text-xs font-semibold text-[#5d6c80]">사용자 선택</legend>
-                            {usersLoading ? (
-                                <p className="m-0 text-xs text-[#8995a4]">사용자 목록을 불러오는 중...</p>
-                            ) : usernames.length ? (
-                                <div className="flex max-h-52 flex-col gap-2 overflow-auto rounded-lg border border-[#edf0f4] p-3">
-                                    {usernames.map((username) => {
-                                        const isCurrentUser = username === user.name;
-                                        const checkbox = (
-                                            <label
-                                                className="flex items-center gap-2 text-sm text-[#39495f]"
-                                                key={username}
-                                                tabIndex={isCurrentUser ? 0 : undefined}
-                                                aria-describedby={
-                                                    isCurrentUser ? 'vault-current-user-tooltip' : undefined
-                                                }
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={selectedUsernames.includes(username)}
-                                                    onChange={(event) => {
-                                                        setSelectedUsernames((current) =>
-                                                            event.target.checked
-                                                                ? [...current, username]
-                                                                : current.filter((selected) => selected !== username),
-                                                        );
-                                                    }}
-                                                    disabled={isCurrentUser}
-                                                />
-                                                {username}
-                                            </label>
-                                        );
+                        {notice && (
+                            <p className="mt-3 rounded-xl bg-[#e8f1e4] px-4 py-3 text-sm text-[#4b6342]" role="status">
+                                {notice}
+                            </p>
+                        )}
 
-                                        return isCurrentUser ? (
-                                            <Tooltip
-                                                key={username}
-                                                content={SELF_USER_TOOLTIP}
-                                                id="vault-current-user-tooltip"
+                        <div className="mt-4 grid items-start gap-4 md:grid-cols-2">
+                            <form
+                                className="flex flex-col gap-5 rounded-[28px] bg-linear-to-br from-[#eef4e8] via-[#f5f7ef] to-[#f7f6ec] p-5 sm:p-8"
+                                onSubmit={handleCreate}
+                            >
+                                <h2 className="text-xl font-bold">새 애플리케이션</h2>
+                                <label className="text-sm font-medium text-[#52604d]">
+                                    애플리케이션 이름
+                                    <input
+                                        className="mt-2 w-full rounded-xl border border-[#dfe7da] bg-white px-3.5 py-3 text-sm text-[#374234] outline-none transition focus:border-[#8da47e] focus:ring-4 focus:ring-[#e8efe2]"
+                                        value={applicationName}
+                                        onChange={(event) => {
+                                            setApplicationName(event.target.value);
+                                            setNotice('');
+                                        }}
+                                        aria-invalid={applicationExists}
+                                        required
+                                    />
+                                </label>
+                                {applicationExists && (
+                                    <p className="text-sm text-[#8f4b42]" role="alert">
+                                        같은 이름의 애플리케이션이 이미 있습니다.
+                                    </p>
+                                )}
+                                <fieldset>
+                                    <legend className="text-sm font-medium text-[#52604d]">접근할 사용자</legend>
+                                    {usersLoading && usernames.length === 0 ? (
+                                        <p className="mt-2 text-sm text-[#626c5b]" role="status">
+                                            사용자 목록을 불러오는 중...
+                                        </p>
+                                    ) : usernames.length ? (
+                                        <div className="mt-2 flex max-h-52 flex-col items-start gap-3 overflow-auto rounded-xl bg-white/80 p-4">
+                                            {usernames.map((username) => {
+                                                const isCurrentUser = username === user.name;
+                                                const userOption = (
+                                                    <label key={username} className="flex items-center gap-2 text-sm">
+                                                        <input
+                                                            type="checkbox"
+                                                            className="h-4 w-4 accent-[#5f7952]"
+                                                            checked={selectedUsernames.includes(username)}
+                                                            onChange={(event) => {
+                                                                const isChecked = event.target.checked;
+                                                                setSelectedUsernames((current) =>
+                                                                    isChecked
+                                                                        ? [...current, username]
+                                                                        : current.filter(
+                                                                              (selected) => selected !== username,
+                                                                          ),
+                                                                );
+                                                            }}
+                                                            disabled={isCurrentUser}
+                                                        />
+                                                        {username}
+                                                        {isCurrentUser && (
+                                                            <span className="text-xs text-[#626c5b]">(필수)</span>
+                                                        )}
+                                                    </label>
+                                                );
+
+                                                return isCurrentUser ? (
+                                                    <Tooltip key={username} content={SELF_USER_TOOLTIP}>
+                                                        {userOption}
+                                                    </Tooltip>
+                                                ) : (
+                                                    userOption
+                                                );
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <p className="mt-2 text-sm text-[#626c5b]">선택할 수 있는 사용자가 없습니다.</p>
+                                    )}
+                                </fieldset>
+                                <button
+                                    className="min-h-11 rounded-full bg-[#5f7952] px-5 text-sm font-semibold text-white transition hover:bg-[#4f6744] disabled:opacity-50"
+                                    type="submit"
+                                    disabled={
+                                        creating ||
+                                        usersLoading ||
+                                        applicationExists ||
+                                        selectedUsernames.length === 0 ||
+                                        !applicationName.trim()
+                                    }
+                                >
+                                    {creating ? '생성 중...' : '애플리케이션 만들기'}
+                                </button>
+                            </form>
+
+                            <section
+                                className="rounded-[28px] bg-white p-5 shadow-[0_8px_30px_rgba(58,74,52,0.045)] sm:p-8"
+                                aria-labelledby="vault-application-list-title"
+                            >
+                                <h2 id="vault-application-list-title" className="text-xl font-bold">
+                                    애플리케이션 {applications.length}개
+                                </h2>
+                                {applicationsLoading && applications.length === 0 ? (
+                                    <p className="mt-5 text-sm text-[#626c5b]" role="status">
+                                        목록을 불러오는 중...
+                                    </p>
+                                ) : applications.length ? (
+                                    <ul className="mt-5 flex flex-col gap-2">
+                                        {applications.map((application) => (
+                                            <li
+                                                className="flex items-center justify-between gap-3 rounded-2xl bg-[#f3f5f0] px-4 py-3 text-sm"
+                                                key={application}
                                             >
-                                                {checkbox}
-                                            </Tooltip>
-                                        ) : (
-                                            checkbox
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <p className="m-0 text-xs text-[#8995a4]">선택할 수 있는 사용자가 없습니다.</p>
-                            )}
-                        </section>
-                    </div>
-                </div>
-            </div>
-            {error && (
-                <p className="m-0 text-xs text-[#b94d48]" role="alert">
-                    {error}
-                </p>
-            )}
-            {notice && (
-                <p className="m-0 text-xs text-[#43835a]" role="status">
-                    {notice}
-                </p>
-            )}
-            <button
-                className="w-fit rounded-lg border border-[#e1e7ef] bg-white px-3 py-2 text-xs font-semibold text-[#63748b]"
-                type="button"
-                onClick={clearToken}
-            >
-                Vault 로그아웃
-            </button>
-        </section>
+                                                <span className="min-w-0 break-all">{application}</span>
+                                                <button
+                                                    className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold text-[#8f4b42] transition hover:bg-[#fbefec] disabled:opacity-50"
+                                                    type="button"
+                                                    onClick={() => handleDelete(application)}
+                                                    disabled={deletingApplication !== null}
+                                                    aria-label={`${application} 삭제`}
+                                                >
+                                                    {deletingApplication === application ? '삭제 중...' : '삭제'}
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="py-10 text-center text-sm text-[#626c5b]">
+                                        등록된 애플리케이션이 없습니다.
+                                    </p>
+                                )}
+                            </section>
+                        </div>
+                    </>
+                )}
+            </main>
+        </div>
     );
 }

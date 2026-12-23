@@ -13,7 +13,7 @@ export default function useVaultAuthRequired() {
         const timeoutMs = Math.max(0, user.expiresAtMs - Date.now());
         const timeout = window.setTimeout(() => requireVaultAuth(), timeoutMs);
         return () => window.clearTimeout(timeout);
-    }, [getValidUser, requireVaultAuth, user?.expiresAtMs]);
+    }, [getValidUser, requireVaultAuth, user]);
 
     return getValidUser();
 }

@@ -6,14 +6,9 @@ export default function VaultAuthModal() {
     const isOpen = useVaultTokenStore((state) => state.isLoginModalOpen);
     const closeLoginModal = useVaultTokenStore((state) => state.closeLoginModal);
 
-    const handleClose = () => {
-        closeLoginModal();
-        window.history.back();
-    };
-
     return (
-        <Modal isOpen={isOpen} onClose={handleClose}>
-            <VaultAuthPartial onSuccess={closeLoginModal} />
+        <Modal isOpen={isOpen} label="Vault 로그인" onClose={closeLoginModal}>
+            <VaultAuthPartial onCancel={closeLoginModal} />
         </Modal>
     );
 }

@@ -1,4 +1,4 @@
-export type JobStatus = 'PENDING' | 'PROGRESS' | 'SUCCESS' | 'FAIL';
+import type { JobStatus } from './job.model';
 
 export type BuildStep = 'DOWNLOAD' | 'BUILD' | 'PUSH';
 
@@ -10,8 +10,8 @@ export interface BuildJob {
     reason: string | null;
     step: BuildStep;
     message: string | null;
-    startedAt: string;
-    endedAt: string;
+    startedAt: string | null;
+    endedAt: string | null;
 }
 
 export interface BuildJobSave {

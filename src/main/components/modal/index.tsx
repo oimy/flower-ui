@@ -1,30 +1,46 @@
-import clsx from "clsx";
-import { useEffect, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
-const Modal = ({ isOpen, onClose, children }: { isOpen: boolean; onClose: () => void; children: ReactNode }) => {
+interface ModalProps {
+    isOpen: boolean;
+    label: string;
+    onClose: () => void;
+    children: ReactNode;
+}
+
+export default function Modal({ isOpen, label, onClose, children }: ModalProps) {
+    const dialogRef = useRef<HTMLDialogElement>(null);
+
     useEffect(() => {
-        if (isOpen) {
-            document.body.style.overflow = "hidden";
-        }
+        const dialog = dialogRef.current;
+        if (!isOpen || !dialog) return;
+
+        // showModal이 포커스 가두기, Esc 닫기, 배경 비활성화를 처리한다
+        dialog.showModal();
+        document.body.style.overflow = 'hidden';
         return () => {
-            document.body.style.overflow = "unset";
+            dialog.close();
+            document.body.style.overflow = '';
         };
     }, [isOpen]);
 
     if (!isOpen) return null;
 
     return createPortal(
-        <dialog className="w-full h-full fixed top-0 right-0 flex flex-center z-100 bg-black/50" onClick={onClose}>
-            <div
-                className={clsx("w-fit min-w-md h-fit px-10 py-7 flex flex-row", "bg-white shadow-xl/20 rounded-2xl")}
-                onClick={(e) => e.stopPropagation()}
-            >
-                {children}
-            </div>
+        <dialog
+            ref={dialogRef}
+            aria-label={label}
+            className="m-auto max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl bg-white shadow-xl/20 backdrop:bg-black/50"
+            onCancel={(event) => {
+                event.preventDefault();
+                onClose();
+            }}
+            onMouseDown={(event) => {
+                if (event.target === event.currentTarget) onClose();
+            }}
+        >
+            <div className="p-6 sm:p-8">{children}</div>
         </dialog>,
         document.body,
     );
-};
-
-export default Modal;
+}

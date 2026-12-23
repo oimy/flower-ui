@@ -21,33 +21,43 @@ import {
     saveVolumeMount,
 } from '@apis/app/resource.api';
 import type {
-    Container,
     ContainerModify,
     ContainerSave,
     DeploymentModify,
     EnvironmentSave,
-    ImagePullPolicy,
-    LabelLocationType,
     LabelSave,
     ProjectModify,
-    SecretFormType,
     SecretStorage,
     SecretStorageSave,
     ServiceModify,
     ServiceSave,
-    ServiceType,
     VolumeMountSave,
     VolumeSave,
-    VolumeSourceType,
 } from '@apis/app/resource.model';
 import { useToast } from '@components/toast';
 import useRequest from '@hooks/use-request';
+import { getErrorMessage } from '@utils/error-message';
 import { ArrowLeft, Box, GitBranch, Layers3, Network, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import ApplicationResourceForm, {
     type ResourceFormInitial,
     type ResourceFormKind,
 } from './application-resource-form.partial';
+import {
+    getContainerMaps,
+    getJsonRecord,
+    getLabelLocationType,
+    getLines,
+    getNonNegativeInteger,
+    getNumber,
+    getOptionalNumber,
+    getRollingUpdateEnabled,
+    getSecretFormType,
+    getServiceType,
+    getText,
+    getVolumeSourceType,
+    isRecord,
+} from './application-resource-form-data';
 
 interface ApplicationDetailPartialProps {
     application: ApplicationFetch;
@@ -84,219 +94,8 @@ const RESOURCE_TABS: ResourceTabOption[] = [
     { id: 'secret-storages', label: '시크릿 저장소' },
 ];
 
-function getErrorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-}
-
-function getText(formData: FormData, key: string): string {
-    return String(formData.get(key) ?? '').trim();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function getJsonRecord(formData: FormData, key: string): Record<string, unknown> {
-    const jsonText = getText(formData, key);
-    if (!jsonText) return {};
-
-    let parsedValue: unknown;
-    try {
-        parsedValue = JSON.parse(jsonText);
-    } catch {
-        throw new Error('추가 설정에는 유효한 JSON 객체를 입력해주세요.');
-    }
-
-    if (!isRecord(parsedValue)) {
-        throw new Error('추가 설정은 JSON 객체 형식이어야 합니다.');
-    }
-    return parsedValue;
-}
-
-function getNonNegativeInteger(formData: FormData, key: string): number {
-    const value = getText(formData, key);
-    const parsedNumber = Number(value);
-    if (!value || !Number.isInteger(parsedNumber) || parsedNumber < 0) {
-        throw new Error(`${key}에는 0 이상의 정수를 입력해주세요.`);
-    }
-    return parsedNumber;
-}
-
-function getRollingUpdateEnabled(formData: FormData): boolean {
-    const value = getText(formData, 'rollingUpdateEnabled');
-    if (value === 'enabled') return true;
-    if (value === 'disabled') return false;
-    throw new Error('RollingUpdate 전략 활성화 여부를 선택해주세요.');
-}
-
-function getSecretFormType(value: string): SecretFormType {
-    if (value === 'JSON' || value === 'YAML' || value === 'KEY_VALUE') return value;
-    throw new Error('올바른 시크릿 저장소 파일 형식을 선택해주세요.');
-}
-
 function normalizeSecretStorages(value: SecretStorage | SecretStorage[]): SecretStorage[] {
     return Array.isArray(value) ? value : [value];
-}
-
-function getNumber(formData: FormData, key: string): number {
-    const parsedNumber = Number(formData.get(key));
-    if (!Number.isInteger(parsedNumber) || parsedNumber < 1) {
-        throw new Error(`${key}에는 1 이상의 정수를 입력해주세요.`);
-    }
-    return parsedNumber;
-}
-
-function getOptionalNumber(formData: FormData, key: string): number | null {
-    const value = getText(formData, key);
-    if (!value) return null;
-
-    const parsedNumber = Number(value);
-    if (!Number.isInteger(parsedNumber) || parsedNumber < 1) {
-        throw new Error(`${key}에는 1 이상의 정수를 입력하거나 비워두세요.`);
-    }
-    return parsedNumber;
-}
-
-function getLines(formData: FormData, key: string): string[] {
-    return getText(formData, key)
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean);
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-    return value !== null && typeof value === 'object' && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : {};
-}
-
-function updateRecord(original: unknown, fields: Record<string, unknown | undefined>): Record<string, unknown> {
-    const updatedRecord = { ...asRecord(original) };
-    for (const [key, value] of Object.entries(fields)) {
-        if (value === undefined || value === '') {
-            delete updatedRecord[key];
-        } else {
-            updatedRecord[key] = value;
-        }
-    }
-    return updatedRecord;
-}
-
-function getOptionalInteger(formData: FormData, key: string, minimum: number, maximum?: number): number | undefined {
-    const value = getText(formData, key);
-    if (!value) return undefined;
-
-    const parsedNumber = Number(value);
-    if (
-        !Number.isInteger(parsedNumber) ||
-        parsedNumber < minimum ||
-        (maximum !== undefined && parsedNumber > maximum)
-    ) {
-        throw new Error(`${key}에는 ${minimum} 이상의 정수를 입력해주세요.`);
-    }
-    return parsedNumber;
-}
-
-function updateNestedRecord(
-    original: unknown,
-    key: string,
-    fields: Record<string, unknown | undefined>,
-): Record<string, unknown> {
-    const updatedRecord = { ...asRecord(original) };
-    const updatedNestedRecord = updateRecord(updatedRecord[key], fields);
-    if (Object.keys(updatedNestedRecord).length === 0) {
-        delete updatedRecord[key];
-    } else {
-        updatedRecord[key] = updatedNestedRecord;
-    }
-    return updatedRecord;
-}
-
-function getContainerMaps(
-    formData: FormData,
-    container: Container | undefined,
-): Pick<ContainerSave, 'imagePullPolicy' | 'resourceMap' | 'probeMap' | 'etcMap'> {
-    let resourceMap = container?.resourceMap ?? {};
-    for (const resourceLimit of ['requests', 'limits'] as const) {
-        resourceMap = updateNestedRecord(resourceMap, resourceLimit, {
-            cpu: getText(formData, `resource.${resourceLimit}.cpu`) || undefined,
-            memory: getText(formData, `resource.${resourceLimit}.memory`) || undefined,
-        });
-    }
-
-    let probeMap = container?.probeMap ?? {};
-    for (const probeName of ['readinessProbe', 'livenessProbe', 'startupProbe'] as const) {
-        const path = getText(formData, `probe.${probeName}.httpGet.path`);
-        const port = getText(formData, `probe.${probeName}.httpGet.port`);
-        if (Boolean(path) !== (port !== undefined)) {
-            throw new Error(`${probeName} HTTP 프로브에는 경로와 포트를 모두 입력해주세요.`);
-        }
-
-        let updatedProbe = updateNestedRecord(probeMap, probeName, {
-            initialDelaySeconds: getOptionalInteger(formData, `probe.${probeName}.initialDelaySeconds`, 0),
-            periodSeconds: getOptionalInteger(formData, `probe.${probeName}.periodSeconds`, 1),
-            timeoutSeconds: getOptionalInteger(formData, `probe.${probeName}.timeoutSeconds`, 1),
-            failureThreshold: getOptionalInteger(formData, `probe.${probeName}.failureThreshold`, 0),
-        });
-        const existingProbe = asRecord(asRecord(probeMap)[probeName]);
-        const updatedHttpGet = updateRecord(existingProbe.httpGet, {
-            path: path || undefined,
-            port,
-        });
-        const updatedProbeProperties = { ...asRecord(updatedProbe[probeName]) };
-        if (Object.keys(updatedHttpGet).length === 0) {
-            delete updatedProbeProperties.httpGet;
-        } else {
-            updatedProbeProperties.httpGet = updatedHttpGet;
-        }
-        updatedProbe = updateRecord(updatedProbe, {
-            [probeName]: Object.keys(updatedProbeProperties).length > 0 ? updatedProbeProperties : undefined,
-        });
-        probeMap = updatedProbe;
-    }
-
-    let etcMap = updateRecord(container?.etcMap, { imagePullPolicy: undefined });
-    const portNumbers = getLines(formData, 'etc.ports').map((value) => {
-        const port = Number(value);
-        if (!Number.isInteger(port) || port < 1 || port > 65535) {
-            throw new Error('컨테이너 포트는 1~65535 사이의 정수로 입력해주세요.');
-        }
-        return port;
-    });
-    const existingPortsValue = asRecord(container?.etcMap).ports;
-    const existingPorts: unknown[] = Array.isArray(existingPortsValue) ? existingPortsValue : [];
-    const ports = portNumbers.map((containerPort, index) => updateRecord(existingPorts[index], { containerPort }));
-    etcMap = updateRecord(etcMap, { ports: ports.length > 0 ? ports : undefined });
-
-    return {
-        imagePullPolicy: getImagePullPolicy(getText(formData, 'imagePullPolicy')),
-        resourceMap,
-        probeMap,
-        etcMap,
-    };
-}
-
-function getImagePullPolicy(value: string): ImagePullPolicy {
-    if (value === 'NEVER' || value === 'ALWAYS' || value === 'IF_NOT_PRESENT') return value;
-    throw new Error('올바른 이미지 풀 정책을 선택해주세요.');
-}
-
-function getServiceType(value: string): ServiceType {
-    if (value === 'CLUSTER_IP' || value === 'NODE_PORT' || value === 'LOAD_BALANCER') return value;
-    throw new Error('올바른 서비스 유형을 선택해주세요.');
-}
-
-function getVolumeSourceType(value: string): VolumeSourceType {
-    if (value === 'CONFIG_MAP' || value === 'SECRET' || value === 'EMPTY_DIR' || value === 'PERSISTENT_VOLUME_CLAIM')
-        return value;
-    throw new Error('올바른 볼륨 소스 유형을 선택해주세요.');
-}
-
-function getLabelLocationType(value: string): LabelLocationType {
-    if (value === 'DEPLOYMENT' || value === 'SELECTOR' || value === 'TEMPLATE' || value === 'SERVICE') {
-        return value;
-    }
-    throw new Error('올바른 레이블 적용 위치를 선택해주세요.');
 }
 
 export default function ApplicationDetailPartial({ application, onBack, onRefresh }: ApplicationDetailPartialProps) {
@@ -541,7 +340,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                     <ArrowLeft className="h-4 w-4" />
                 </button>
                 <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#91a184]">
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#616b58]">
                         Application · {application.srl}
                     </p>
                     <h2
@@ -550,7 +349,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                     >
                         {application.name}
                     </h2>
-                    <p className="mt-1 text-sm text-[#858e80]">
+                    <p className="mt-1 text-sm text-[#646b60]">
                         {application.comment || '설명이 등록되지 않았습니다.'}
                     </p>
                 </div>
@@ -573,7 +372,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                             className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold transition ${
                                 activeTab === tab.id
                                     ? 'bg-[#eaf0e4] text-[#58704f]'
-                                    : 'text-[#899283] hover:bg-[#f1f4ee] hover:text-[#5f6b59]'
+                                    : 'text-[#636a5f] hover:bg-[#f1f4ee] hover:text-[#5f6b59]'
                             }`}
                             aria-pressed={activeTab === tab.id}
                         >
@@ -586,7 +385,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                     {editor ? (
                         <section className="mx-auto max-w-xl">
                             <div className="mb-5">
-                                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#91a184]">
+                                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#616b58]">
                                     Manage resources
                                 </p>
                                 <h3 className="mt-1 text-lg font-bold text-[#465342]">{getEditorTitle(editor)}</h3>
@@ -623,14 +422,14 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                     </div>
                                     <section className="rounded-3xl bg-linear-to-br from-[#eef4e8] via-[#f6f7f0] to-[#f8f2e9] p-5 sm:p-6">
                                         <div className="flex items-start gap-4">
-                                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/80 text-[#829775]">
+                                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/80 text-[#788b6c]">
                                                 <Sprout className="h-5 w-5" />
                                             </div>
                                             <div>
                                                 <h3 className="text-sm font-bold text-[#4c5a46]">
                                                     애플리케이션 자원 관리
                                                 </h3>
-                                                <p className="mt-1 max-w-2xl text-xs leading-5 text-[#84907d]">
+                                                <p className="mt-1 max-w-2xl text-xs leading-5 text-[#616a5c]">
                                                     상단 메뉴에서 프로젝트와 배포 설정, 컨테이너, 서비스, 볼륨 및 환경
                                                     변수를 관리할 수 있습니다. 변경 사항은 API 저장이 완료된 뒤 최신
                                                     상태로 갱신됩니다.
@@ -892,7 +691,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                         {mounts.length ? (
                                             mounts.map((mount) => (
                                                 <ResourceRow
-                                                    key={`${mount.volumeSrl}-${mount.containerSrl}-${mount.path}`}
+                                                    key={mount.srl}
                                                     title={`${mount.volumeName} → ${mount.path}`}
                                                     detail={`컨테이너: ${mount.containerName ?? mount.containerSrl}`}
                                                     onDelete={() =>
@@ -907,6 +706,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                             `${mount.volumeName} -> ${mount.path}`,
                                                         )
                                                     }
+                                                    isSaving={isSaving}
                                                 />
                                             ))
                                         ) : (
@@ -992,7 +792,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                         <EmptyMessage>시크릿 저장소 목록을 불러오는 중입니다.</EmptyMessage>
                                     ) : secretStorageError ? (
                                         <p
-                                            className="rounded-2xl bg-[#fbefec] px-4 py-3 text-xs text-[#a56f66]"
+                                            className="rounded-2xl bg-[#fbefec] px-4 py-3 text-xs text-[#8c5e57]"
                                             role="alert"
                                         >
                                             {secretStorageError}
@@ -1000,20 +800,19 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                     ) : secretStorages.length ? (
                                         secretStorages.map((secretStorage) => (
                                             <ResourceRow
-                                                key={`${secretStorage.name}-${secretStorage.path}`}
+                                                key={secretStorage.srl}
                                                 title={secretStorage.name}
                                                 detail={`${secretStorage.path} · ${secretStorage.fileName} · ${secretStorage.formType}`}
                                                 onDelete={() =>
-                                                    removeResource(
-                                                        () =>
-                                                            deleteSecretStorage.request({
-                                                                path: {
-                                                                    applicationSrl: application.srl,
-                                                                    secretStorageSrl: secretStorage.srl,
-                                                                },
-                                                            }),
-                                                        secretStorage.name,
-                                                    )
+                                                    removeResource(async () => {
+                                                        await deleteSecretStorage.request({
+                                                            path: {
+                                                                applicationSrl: application.srl,
+                                                                secretStorageSrl: secretStorage.srl,
+                                                            },
+                                                        });
+                                                        await loadSecretStorages();
+                                                    }, secretStorage.name)
                                                 }
                                                 isSaving={isSaving}
                                             />
@@ -1055,7 +854,7 @@ function getEditorTitle(editor: ResourceEditorState): string {
 function Summary({ label, value }: { label: string; value: string }) {
     return (
         <div className="rounded-2xl bg-[#f0f4eb] px-4 py-3">
-            <p className="text-[10px] font-semibold text-[#929b8b]">{label}</p>
+            <p className="text-xs font-semibold text-[#636a5f]">{label}</p>
             <p className="mt-1 truncate text-sm font-bold text-[#52604d]">{value}</p>
         </div>
     );
@@ -1064,11 +863,11 @@ function Summary({ label, value }: { label: string; value: string }) {
 function SummaryPanel({ icon, title, value }: { icon: ReactNode; title: string; value: string }) {
     return (
         <section className="min-w-0 rounded-2xl bg-[#f3f5f0] p-4">
-            <h3 className="flex items-center gap-2 text-xs font-bold text-[#687463]">
-                <span className="text-[#849a78]">{icon}</span>
+            <h3 className="flex items-center gap-2 text-xs font-bold text-[#626d5d]">
+                <span className="text-[#5e6d55]">{icon}</span>
                 {title}
             </h3>
-            <p className="mt-2 wrap-break-word text-xs leading-5 text-[#879080]">{value}</p>
+            <p className="mt-2 wrap-break-word text-xs leading-5 text-[#646a5f]">{value}</p>
         </section>
     );
 }
@@ -1080,19 +879,18 @@ function formatCommand(command: string[]): string {
 function ContainerValue({ label, value }: { label: string; value: string }) {
     return (
         <div className="min-w-0">
-            <p className="text-[10px] font-semibold text-[#929b8b]">{label}</p>
+            <p className="text-xs font-semibold text-[#636a5f]">{label}</p>
             <p className="mt-1 break-all font-mono text-xs leading-5 text-[#596653]">{value}</p>
         </div>
     );
 }
 
 function JsonMapPreview({ label, value }: { label: string; value: Record<string, unknown> }) {
-    console.log(label, value);
     const formattedValue = JSON.stringify(value, null, 2);
     return (
         <div className="min-w-0">
-            <p className="text-[10px] font-semibold text-[#929b8b]">{label}</p>
-            <pre className="mt-1 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-white/80 p-3 font-mono text-[11px] leading-5 text-[#596653]">
+            <p className="text-xs font-semibold text-[#636a5f]">{label}</p>
+            <pre className="mt-1 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-white/80 p-3 font-mono text-xs leading-5 text-[#596653]">
                 {formattedValue === '{}' ? '설정되지 않음' : formattedValue}
             </pre>
         </div>
@@ -1119,14 +917,14 @@ function ResourceSection({
             <div className="mb-5 flex items-start justify-between gap-4">
                 <div>
                     <h3 className="text-lg font-bold text-[#465342]">{title}</h3>
-                    <p className="mt-1 text-xs leading-5 text-[#929a8e]">{description}</p>
+                    <p className="mt-1 text-xs leading-5 text-[#656b63]">{description}</p>
                 </div>
                 {canAdd && (
                     <button
                         type="button"
                         onClick={onAdd}
                         disabled={addDisabled}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#6f8a61] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#5f7952] disabled:cursor-not-allowed disabled:opacity-45"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#5f7952] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#4f6744] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                         <Plus className="h-3.5 w-3.5" />
                         추가
@@ -1155,7 +953,7 @@ function ResourceRow({
         <article className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-[#f3f5f0] px-4 py-3">
             <div className="min-w-0">
                 <p className="break-all text-sm font-semibold text-[#4c5948]">{title}</p>
-                <p className="mt-1 break-all text-xs leading-5 text-[#879080]">{detail}</p>
+                <p className="mt-1 break-all text-xs leading-5 text-[#646a5f]">{detail}</p>
             </div>
             {(onEdit || onDelete) && (
                 <div className="flex shrink-0 items-center gap-1">
@@ -1164,7 +962,7 @@ function ResourceRow({
                             type="button"
                             onClick={onEdit}
                             disabled={isSaving}
-                            className="grid h-9 w-9 place-items-center rounded-full text-[#849a78] transition hover:bg-white disabled:opacity-50"
+                            className="grid h-9 w-9 place-items-center rounded-full text-[#778b6c] transition hover:bg-white disabled:opacity-50"
                             aria-label={`${title} 변경`}
                         >
                             <Pencil className="h-4 w-4" />
@@ -1175,7 +973,7 @@ function ResourceRow({
                             type="button"
                             onClick={onDelete}
                             disabled={isSaving}
-                            className="grid h-9 w-9 place-items-center rounded-full text-[#ae8177] transition hover:bg-[#fbefec] disabled:opacity-50"
+                            className="grid h-9 w-9 place-items-center rounded-full text-[#a77c72] transition hover:bg-[#fbefec] disabled:opacity-50"
                             aria-label={`${title} 삭제`}
                         >
                             <Trash2 className="h-4 w-4" />
@@ -1188,5 +986,5 @@ function ResourceRow({
 }
 
 function EmptyMessage({ children }: { children: ReactNode }) {
-    return <div className="rounded-2xl bg-[#f6f7f3] px-4 py-8 text-center text-sm text-[#929a8e]">{children}</div>;
+    return <div className="rounded-2xl bg-[#f6f7f3] px-4 py-8 text-center text-sm text-[#656b63]">{children}</div>;
 }

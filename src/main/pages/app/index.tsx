@@ -7,21 +7,19 @@ import {
 import type { ApplicationCreate as VaultApplicationCreate } from '@apis/vault/application.model';
 import { getUserpassList } from '@apis/vault/userpass.api';
 import { getTokenHeader } from '@apis/vault/vault.util';
+import PageHeader from '@components/page-header';
 import { useToast } from '@components/toast';
 import Tooltip from '@components/tooltip';
 import useMount from '@hooks/use-mount';
 import useRequest from '@hooks/use-request';
 import useVaultAuth from '@hooks/use-vault-auth';
+import { getErrorMessage } from '@utils/error-message';
 import { isAxiosError } from 'axios';
-import { ArrowDownToLine, CircleAlert, LoaderCircle, Plus, RefreshCw, Sprout, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, CircleAlert, LoaderCircle, Plus, Sprout, Trash2 } from 'lucide-react';
 import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ApplicationDetailPartial from './partials/application-detail.partial';
 import ApplicationFormPartial from './partials/application-form.partial';
-
-function getErrorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-}
 
 interface VaultUserSelection {
     username: string;
@@ -179,6 +177,18 @@ export default function AppPage() {
         if (applicationRequestId.current === requestId) setSelectedApplication(detail);
     };
 
+    const handleRefresh = async () => {
+        if (activeApplicationSrl === null) {
+            await loadApplications();
+            return;
+        }
+        try {
+            await refreshSelectedApplication();
+        } catch (error) {
+            toast.error('애플리케이션 정보를 새로고침하지 못했습니다.', { error: getErrorMessage(error) });
+        }
+    };
+
     const returnToApplicationList = () => {
         applicationRequestId.current += 1;
         setActiveApplicationSrl(null);
@@ -186,11 +196,8 @@ export default function AppPage() {
     };
 
     const removeApplication = async (application: Application) => {
-        if (!vaultUser) {
-            toast.error('Vault 정보를 삭제하려면 먼저 Vault에 로그인해 주세요.');
-            setIsCreateFormOpen(true);
-            return;
-        }
+        const authenticatedVaultUser = requireVaultAuth();
+        if (!authenticatedVaultUser) return;
 
         const confirmed = window.confirm(
             `${application.name} 애플리케이션과 Vault 정보를 삭제할까요? 이 작업은 되돌릴 수 없습니다.`,
@@ -202,7 +209,7 @@ export default function AppPage() {
             try {
                 await fetchDeleteVaultApplication({
                     path: { name: application.name },
-                    headers: getTokenHeader(vaultUser.token),
+                    headers: getTokenHeader(authenticatedVaultUser.token),
                 });
             } catch (error) {
                 if (!(isAxiosError(error) && error.response?.status === 404)) {
@@ -236,32 +243,11 @@ export default function AppPage() {
 
     return (
         <div className="min-h-full overflow-y-auto bg-[#f7f9f5] text-[#354132]">
-            <header className="border-b border-[#e7ece3] bg-white/80">
-                <div className="mx-auto flex max-w-295 items-center justify-between gap-4 px-5 py-5 sm:px-8">
-                    <a href="/" className="flex items-center gap-3" aria-label="Flower 홈으로">
-                        <Sprout className="h-6 w-6 text-[#78916e]" />
-                        <span className="text-sm font-bold tracking-tight">Flower</span>
-                        <span className="text-[#b8c0b3]">/</span>
-                        <span className="text-sm font-semibold text-[#6c7866]">애플리케이션</span>
-                    </a>
-                    <button
-                        type="button"
-                        onClick={() =>
-                            void (activeApplicationSrl === null ? loadApplications() : refreshSelectedApplication())
-                        }
-                        disabled={isLoadingApplications || isLoadingApplication}
-                        className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold text-[#798374] transition hover:bg-[#eff3eb] disabled:opacity-50"
-                        aria-label={activeApplicationSrl === null ? '목록 새로고침' : '상세 정보 새로고침'}
-                    >
-                        <RefreshCw
-                            className={`h-3.5 w-3.5 ${
-                                isLoadingApplications || isLoadingApplication ? 'animate-spin' : ''
-                            }`}
-                        />
-                        새로고침
-                    </button>
-                </div>
-            </header>
+            <PageHeader
+                title="애플리케이션"
+                isRefreshing={isLoadingApplications || isLoadingApplication}
+                onRefresh={() => void handleRefresh()}
+            />
 
             <main className="mx-auto max-w-295 px-5 py-8 sm:px-8 sm:py-12">
                 <LazyMotion features={domAnimation}>
@@ -281,15 +267,15 @@ export default function AppPage() {
                                         onRefresh={refreshSelectedApplication}
                                     />
                                 ) : (
-                                    <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-sm text-[#899383]">
+                                    <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-sm text-[#636a5f]">
                                         <div className="flex items-center gap-3" role="status">
-                                            <LoaderCircle className="h-6 w-6 animate-spin text-[#8ca17e]" />
+                                            <LoaderCircle className="h-6 w-6 animate-spin motion-reduce:animate-none text-[#7a8c6d]" />
                                             상세 정보를 가져오는 중…
                                         </div>
                                         <button
                                             type="button"
                                             onClick={returnToApplicationList}
-                                            className="rounded-full px-4 py-2 text-xs font-semibold text-[#788174] transition hover:bg-[#eff3eb]"
+                                            className="rounded-full px-4 py-2 text-xs font-semibold text-[#646c61] transition hover:bg-[#eff3eb]"
                                         >
                                             목록으로 돌아가기
                                         </button>
@@ -306,20 +292,20 @@ export default function AppPage() {
                             >
                                 <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
                                     <div>
-                                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#90a083]">
+                                        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#626d59]">
                                             Your living applications
                                         </p>
                                         <h1 className="mt-2 text-3xl font-bold tracking-[-1.2px] text-[#354132] sm:text-4xl">
                                             애플리케이션 정원
                                         </h1>
-                                        <p className="mt-3 max-w-xl text-sm leading-6 text-[#818a7d]">
+                                        <p className="mt-3 max-w-xl text-sm leading-6 text-[#636a60]">
                                             서비스를 심고, 빌드와 배포의 성장을 관리하세요.
                                         </p>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={() => setIsCreateFormOpen((isOpen) => !isOpen)}
-                                        className="inline-flex cursor-pointer h-11 items-center justify-center gap-2 rounded-full bg-[#6f8a61] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(111,138,97,0.18)] transition hover:-translate-y-0.5 hover:bg-[#5f7952]"
+                                        className="inline-flex cursor-pointer h-11 items-center justify-center gap-2 rounded-full bg-[#5f7952] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(111,138,97,0.18)] transition hover:-translate-y-0.5 hover:bg-[#4f6744]"
                                     >
                                         {isCreateFormOpen ? (
                                             <ArrowDownToLine className="h-4 w-4 rotate-180" />
@@ -333,24 +319,24 @@ export default function AppPage() {
                                 {isCreateFormOpen ? (
                                     <section className="mt-8 rounded-[28px] bg-linear-to-br from-[#eef4e8] via-[#f5f7ef] to-[#f7f6ec] p-5 sm:p-8">
                                         <div className="mb-6">
-                                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#91a184]">
+                                            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#616b58]">
                                                 Plant a service
                                             </p>
                                             <h2 className="mt-1 text-xl font-bold text-[#42503e]">
                                                 새 애플리케이션 심기
                                             </h2>
-                                            <p className="mt-2 text-xs leading-5 text-[#84907d]">
+                                            <p className="mt-2 text-xs leading-5 text-[#616a5c]">
                                                 이미지에 사용할 프로젝트와 컨테이너 실행 정보를 입력해주세요.
                                             </p>
                                         </div>
                                         {vaultUser ? (
                                             <>
-                                                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dfe7da] bg-white/70 px-4 py-3 text-xs text-[#687563]">
+                                                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dfe7da] bg-white/70 px-4 py-3 text-xs text-[#606c5b]">
                                                     <span>Vault 로그인됨: {vaultUser.name}</span>
                                                     <button
                                                         type="button"
                                                         onClick={clearVaultToken}
-                                                        className="font-semibold text-[#788174] underline underline-offset-2"
+                                                        className="font-semibold text-[#646c61] underline underline-offset-2"
                                                     >
                                                         로그아웃
                                                     </button>
@@ -360,7 +346,7 @@ export default function AppPage() {
                                                         Vault에 추가할 사용자
                                                     </legend>
                                                     {isLoadingVaultUserSelection ? (
-                                                        <p className="m-0 text-xs text-[#84907d]" role="status">
+                                                        <p className="m-0 text-xs text-[#616a5c]" role="status">
                                                             Vault 사용자 목록을 불러오는 중...
                                                         </p>
                                                     ) : vaultUsernames.length ? (
@@ -409,7 +395,7 @@ export default function AppPage() {
                                                                         />
                                                                         {username}
                                                                         {isCurrentUser && (
-                                                                            <span className="text-xs text-[#84907d]">
+                                                                            <span className="text-xs text-[#616a5c]">
                                                                                 (필수)
                                                                             </span>
                                                                         )}
@@ -429,13 +415,13 @@ export default function AppPage() {
                                                             })}
                                                         </div>
                                                     ) : (
-                                                        <p className="m-0 text-xs text-[#b94d48]" role="alert">
+                                                        <p className="m-0 text-xs text-[#ae4844]" role="alert">
                                                             {vaultUsersError ||
                                                                 '선택할 수 있는 Vault 사용자가 없습니다.'}
                                                         </p>
                                                     )}
                                                     {vaultUsersError && vaultUsernames.length > 0 && (
-                                                        <p className="mb-0 mt-3 text-xs text-[#b94d48]" role="alert">
+                                                        <p className="mb-0 mt-3 text-xs text-[#ae4844]" role="alert">
                                                             {vaultUsersError}
                                                         </p>
                                                     )}
@@ -443,10 +429,10 @@ export default function AppPage() {
                                             </>
                                         ) : (
                                             <div className="mb-6">
-                                                <p className="mb-3 text-xs text-[#788174]">
+                                                <p className="mb-3 text-xs text-[#646c61]">
                                                     애플리케이션을 만들려면 Vault 로그인이 필요합니다.
                                                 </p>
-                                                <p className="text-sm text-[#7a8798]">
+                                                <p className="text-sm text-[#606a77]">
                                                     애플리케이션 만들기 제출 시 로그인 창이 열립니다.
                                                 </p>
                                             </div>
@@ -471,7 +457,7 @@ export default function AppPage() {
                                                 >
                                                     심어진 애플리케이션
                                                 </h2>
-                                                <p className="mt-1 text-xs text-[#929a8e]">
+                                                <p className="mt-1 text-xs text-[#656b63]">
                                                     {applications.length}개의 서비스가 정원에서 자라고 있어요.
                                                 </p>
                                             </div>
@@ -479,10 +465,10 @@ export default function AppPage() {
 
                                         {isLoadingApplications && applications.length === 0 ? (
                                             <div
-                                                className="flex min-h-52 flex-col items-center justify-center gap-3 text-sm text-[#899383]"
+                                                className="flex min-h-52 flex-col items-center justify-center gap-3 text-sm text-[#636a5f]"
                                                 role="status"
                                             >
-                                                <LoaderCircle className="h-6 w-6 animate-spin text-[#8ca17e]" />
+                                                <LoaderCircle className="h-6 w-6 animate-spin motion-reduce:animate-none text-[#7a8c6d]" />
                                                 정원의 애플리케이션을 확인하고 있어요…
                                             </div>
                                         ) : loadError && applications.length === 0 ? (
@@ -490,34 +476,34 @@ export default function AppPage() {
                                                 className="flex min-h-52 flex-col items-center justify-center gap-3 text-center"
                                                 role="alert"
                                             >
-                                                <CircleAlert className="h-7 w-7 text-[#cb8d82]" />
-                                                <p className="text-sm font-semibold text-[#6a7464]">
+                                                <CircleAlert className="h-7 w-7 text-[#ad786f]" />
+                                                <p className="text-sm font-semibold text-[#626b5c]">
                                                     목록을 불러오지 못했어요.
                                                 </p>
-                                                <p className="max-w-md break-all text-xs text-[#989f93]">{loadError}</p>
+                                                <p className="max-w-md break-all text-xs text-[#656a62]">{loadError}</p>
                                                 <button
                                                     type="button"
                                                     onClick={() => void loadApplications()}
-                                                    className="mt-1 rounded-full bg-[#edf3e8] px-4 py-2 text-xs font-semibold text-[#66785e]"
+                                                    className="mt-1 rounded-full bg-[#edf3e8] px-4 py-2 text-xs font-semibold text-[#5c6c55]"
                                                 >
                                                     다시 시도
                                                 </button>
                                             </div>
                                         ) : applications.length === 0 ? (
                                             <div className="flex min-h-64 flex-col items-center justify-center text-center">
-                                                <div className="grid h-14 w-14 place-items-center rounded-full bg-[#edf3e8] text-[#8ca17e]">
+                                                <div className="grid h-14 w-14 place-items-center rounded-full bg-[#edf3e8] text-[#7a8c6d]">
                                                     <Sprout className="h-6 w-6" />
                                                 </div>
                                                 <h3 className="mt-4 text-sm font-bold text-[#5b6655]">
                                                     아직 심어진 애플리케이션이 없어요
                                                 </h3>
-                                                <p className="mt-2 text-xs text-[#929a8e]">
+                                                <p className="mt-2 text-xs text-[#656b63]">
                                                     첫 애플리케이션을 만들고 서비스의 성장을 시작해보세요.
                                                 </p>
                                                 <button
                                                     type="button"
                                                     onClick={() => setIsCreateFormOpen(true)}
-                                                    className="mt-4 text-xs font-bold text-[#718a61] hover:underline"
+                                                    className="mt-4 text-xs font-bold text-[#5a6f4e] hover:underline"
                                                 >
                                                     첫 애플리케이션 만들기
                                                 </button>
@@ -527,13 +513,14 @@ export default function AppPage() {
                                                 {applications.map((application) => (
                                                     <article
                                                         key={application.srl}
-                                                        onClick={() => void showApplication(application)}
-                                                        className="group cursor-pointer relative overflow-hidden rounded-3xl bg-white p-5 shadow-[0_8px_30px_rgba(58,74,52,0.045)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_44px_rgba(58,74,52,0.10)]"
+                                                        className="group relative overflow-hidden rounded-3xl bg-white p-5 shadow-[0_8px_30px_rgba(58,74,52,0.045)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_44px_rgba(58,74,52,0.10)]"
                                                     >
-                                                        <div className="relative">
+                                                        <div>
                                                             <div className="flex items-start justify-between gap-3">
-                                                                <div
-                                                                    className="min-w-0 text-left"
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => void showApplication(application)}
+                                                                    className="min-w-0 cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-3xl focus-visible:after:ring-4 focus-visible:after:ring-[#8da47e] focus-visible:after:ring-inset"
                                                                     aria-label={`${application.name} 상세 정보 보기`}
                                                                 >
                                                                     <span className="flex items-center gap-2">
@@ -542,20 +529,17 @@ export default function AppPage() {
                                                                             {application.name}
                                                                         </span>
                                                                     </span>
-                                                                    <span className="mt-2 block truncate text-xs text-[#92998d]">
+                                                                    <span className="mt-2 block truncate text-xs text-[#656a62]">
                                                                         {application.project
                                                                             ? `${application.project.owner}/${application.project.name}`
                                                                             : '프로젝트 정보 없음'}
                                                                     </span>
-                                                                </div>
+                                                                </button>
                                                                 <button
                                                                     type="button"
-                                                                    onClick={(event) => {
-                                                                        event.stopPropagation();
-                                                                        void removeApplication(application);
-                                                                    }}
+                                                                    onClick={() => void removeApplication(application)}
                                                                     disabled={deletingApplicationSrl !== null}
-                                                                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#a2a99d] transition hover:bg-[#fbefec] hover:text-[#bd7770] disabled:opacity-50"
+                                                                    className="relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#82877e] transition hover:bg-[#fbefec] hover:text-[#b6726c] disabled:opacity-50"
                                                                     aria-label={`${application.name} 삭제`}
                                                                 >
                                                                     <Trash2 className="h-4 w-4" />
@@ -563,26 +547,26 @@ export default function AppPage() {
                                                             </div>
                                                             <div className="mt-5 grid w-full grid-cols-3 gap-2 border-t border-[#edf0e9] pt-4 text-left">
                                                                 <span>
-                                                                    <span className="block text-[10px] text-[#9ba294]">
+                                                                    <span className="block text-xs text-[#656a61]">
                                                                         네임스페이스
                                                                     </span>
-                                                                    <span className="mt-1 block truncate text-xs font-semibold text-[#697463]">
+                                                                    <span className="mt-1 block truncate text-xs font-semibold text-[#616b5b]">
                                                                         {application.namespace}
                                                                     </span>
                                                                 </span>
                                                                 <span>
-                                                                    <span className="block text-[10px] text-[#9ba294]">
+                                                                    <span className="block text-xs text-[#656a61]">
                                                                         버전
                                                                     </span>
-                                                                    <span className="mt-1 block truncate text-xs font-semibold text-[#697463]">
+                                                                    <span className="mt-1 block truncate text-xs font-semibold text-[#616b5b]">
                                                                         {application.version}
                                                                     </span>
                                                                 </span>
                                                                 <span>
-                                                                    <span className="block text-[10px] text-[#9ba294]">
+                                                                    <span className="block text-xs text-[#656a61]">
                                                                         복제본
                                                                     </span>
-                                                                    <span className="mt-1 block truncate text-xs font-semibold text-[#697463]">
+                                                                    <span className="mt-1 block truncate text-xs font-semibold text-[#616b5b]">
                                                                         {application.deployment?.replicas ?? '-'}
                                                                     </span>
                                                                 </span>
