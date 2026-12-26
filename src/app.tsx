@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
+import AutoDeployWatcher from './main/components/auto-deploy-watcher';
 import { ToastProvider } from './main/components/toast';
 import Page from './main/pages';
 import VaultAuthModal from './main/pages/vault/components/vault-auth.modal';
@@ -42,6 +43,7 @@ function App() {
             </BrowserRouter>
             <ToastProvider>{null}</ToastProvider>
             <VaultAuthModal />
+            <AutoDeployWatcher />
         </>
     );
 }

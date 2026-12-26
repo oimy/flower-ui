@@ -12,7 +12,11 @@ interface BuildJobDetailProps {
     buildJob: BuildJob;
     applicationName: string;
     isFailing: boolean;
+    isAutoDeployReserved: boolean;
+    hasVaultUser: boolean;
     onFail: (buildJobSrl: number, reason: string) => void;
+    onVaultLogin: () => void;
+    onCancelAutoDeploy: () => void;
 }
 
 const BUILD_STEP_ORDER: BuildStep[] = ['DOWNLOAD', 'BUILD', 'PUSH'];
@@ -44,7 +48,16 @@ function ElapsedTime({ startedAt }: { startedAt: string }) {
     return <span className="tabular-nums">{formatDuration(nowMs - Date.parse(startedAt))}째</span>;
 }
 
-export default function BuildJobDetail({ buildJob, applicationName, isFailing, onFail }: BuildJobDetailProps) {
+export default function BuildJobDetail({
+    buildJob,
+    applicationName,
+    isFailing,
+    isAutoDeployReserved,
+    hasVaultUser,
+    onFail,
+    onVaultLogin,
+    onCancelAutoDeploy,
+}: BuildJobDetailProps) {
     const { srl, status, imageTag, message, reason, startedAt, endedAt } = buildJob;
 
     return (
@@ -91,6 +104,36 @@ export default function BuildJobDetail({ buildJob, applicationName, isFailing, o
                 <p className="mt-6 rounded-xl bg-[#f6f7f3] px-4 py-3 text-sm leading-6 break-all text-[#5a6155]">
                     {message}
                 </p>
+            )}
+            {isAutoDeployReserved && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-linear-to-r from-[#fdf3f0] to-[#f3f6e8] px-4 py-3 text-sm leading-6 text-[#4f5a4a]">
+                    <p className="flex min-w-0 items-start gap-2">
+                        <Flower2 className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
+                        {!hasVaultUser
+                            ? '자동 배포를 하려면 Vault 로그인이 필요합니다.'
+                            : status === 'SUCCESS'
+                              ? '빌드가 성공해 곧 배포를 시작합니다.'
+                              : '빌드가 성공하면 자동으로 배포합니다. 이 탭을 열어 두세요.'}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        {!hasVaultUser && (
+                            <button
+                                type="button"
+                                onClick={onVaultLogin}
+                                className="min-h-10 rounded-full bg-[#5f7952] px-4 text-sm font-semibold text-white transition hover:bg-[#4f6744]"
+                            >
+                                Vault 로그인
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={onCancelAutoDeploy}
+                            className="min-h-10 rounded-full bg-white px-4 text-sm font-semibold text-[#4f5a4a] transition hover:bg-[#f1f4ee]"
+                        >
+                            자동 배포 취소
+                        </button>
+                    </div>
+                </div>
             )}
             {status === 'SUCCESS' && (
                 <div className="mt-4 flex justify-end">

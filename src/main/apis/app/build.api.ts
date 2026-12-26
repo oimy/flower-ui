@@ -5,6 +5,7 @@ export const postBuildJob = FlowerApiRequestBuilder()
     .setMethod('POST')
     .setPath(() => '/build/jobs')
     .setBody<BuildJobSave>()
+    .setResponse<BuildJob>()
     .setAudit()
     .build();
 
