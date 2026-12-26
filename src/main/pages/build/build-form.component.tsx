@@ -6,7 +6,8 @@ import { useState, type SubmitEvent } from 'react';
 interface BuildFormProps {
     applications: Application[];
     isCreating: boolean;
-    onCreate: (buildJobSave: BuildJobSave) => Promise<boolean>;
+    vaultUserName: string | undefined;
+    onCreate: (buildJobSave: BuildJobSave, shouldAutoDeploy: boolean) => Promise<boolean>;
 }
 
 function createImageTag(): string {
@@ -24,16 +25,20 @@ function createImageTag(): string {
     return `${timestamp}${String(randomNumber).padStart(8, '0')}`;
 }
 
-export default function BuildForm({ applications, isCreating, onCreate }: BuildFormProps) {
+export default function BuildForm({ applications, isCreating, vaultUserName, onCreate }: BuildFormProps) {
     const [chosenApplicationSrl, setChosenApplicationSrl] = useState<number | null>(null);
     const [imageTag, setImageTag] = useState(createImageTag);
+    const [shouldAutoDeploy, setShouldAutoDeploy] = useState(false);
     const selectedApplicationSrl =
         applications.find(({ srl }) => srl === chosenApplicationSrl)?.srl ?? applications[0]?.srl ?? null;
 
     const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (selectedApplicationSrl === null) return;
-        const isCreated = await onCreate({ applicationSrl: selectedApplicationSrl, imageTag: imageTag.trim() });
+        const isCreated = await onCreate(
+            { applicationSrl: selectedApplicationSrl, imageTag: imageTag.trim() },
+            shouldAutoDeploy,
+        );
         if (isCreated) setImageTag(createImageTag());
     };
 
@@ -81,13 +86,32 @@ export default function BuildForm({ applications, isCreating, onCreate }: BuildF
                     </button>
                 </div>
             </label>
+            <div className="lg:order-last lg:col-span-full">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-[#52604d]">
+                    <input
+                        type="checkbox"
+                        className="h-5 w-5 shrink-0 accent-[#5f7952]"
+                        checked={shouldAutoDeploy}
+                        onChange={(event) => setShouldAutoDeploy(event.target.checked)}
+                    />
+                    빌드가 성공하면 자동으로 배포
+                </label>
+                {shouldAutoDeploy && (
+                    <p className="text-sm leading-6 text-[#5a6155]">
+                        배포가 시작될 때까지 이 탭을 열어 두세요. 다른 페이지로 이동해도 됩니다.{' '}
+                        {vaultUserName
+                            ? `Vault에 ${vaultUserName} 계정으로 로그인됨`
+                            : 'Vault 로그인이 필요합니다. 빌드를 만들 때 로그인 창이 열립니다.'}
+                    </p>
+                )}
+            </div>
             <button
                 type="submit"
                 disabled={isCreating || selectedApplicationSrl === null || !imageTag.trim()}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#5f7952] px-5 text-sm font-semibold text-white transition hover:bg-[#4f6744] disabled:cursor-wait disabled:opacity-60"
             >
                 <Plus className="h-4 w-4" />
-                {isCreating ? '생성 중...' : '빌드 생성'}
+                {isCreating ? '생성 중...' : shouldAutoDeploy ? '빌드 후 배포' : '빌드 생성'}
             </button>
         </form>
     );

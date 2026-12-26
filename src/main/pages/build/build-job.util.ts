@@ -1,13 +1,15 @@
+import { parseServerTimeMillis } from '@utils/server-time';
+
 export function formatBuildDate(value: string | null): string {
     if (!value) return '-';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
+    const timeMs = parseServerTimeMillis(value);
+    if (Number.isNaN(timeMs)) return value;
     return new Intl.DateTimeFormat('ko-KR', {
         month: 'long',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-    }).format(date);
+    }).format(timeMs);
 }
 
 export function formatDuration(durationMs: number): string {

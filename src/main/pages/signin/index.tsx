@@ -51,7 +51,6 @@ export default function SigninPage() {
                 viewBox="0 0 1444 1448"
                 aria-hidden="true"
             />
-            <h1 className="mt-8 text-2xl font-bold tracking-tight text-[#354132]">Flower 로그인</h1>
             <form className="mt-8 flex w-full max-w-80 flex-col gap-4" onSubmit={(event) => void handleSignin(event)}>
                 <label className="text-sm font-medium text-[#52604d]">
                     사용자 이름

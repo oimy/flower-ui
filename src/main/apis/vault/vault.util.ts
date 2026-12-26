@@ -1,3 +1,4 @@
+import { parseServerTimeMillis } from '@utils/server-time';
 import type { VaultLoginResponse } from './userpass.model';
 
 export const getTokenHeader = (token: string) => {
@@ -18,7 +19,7 @@ function parseExpirationMillis(value: unknown): number | undefined {
         return value < 1_000_000_000_000 ? value * 1000 : value;
     }
     if (typeof value !== 'string') return undefined;
-    const millis = Date.parse(value);
+    const millis = parseServerTimeMillis(value);
     return Number.isNaN(millis) ? undefined : millis;
 }
 

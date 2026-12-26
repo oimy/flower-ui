@@ -8,9 +8,11 @@ import JobHistory from '@components/job-history';
 import JobWatchButton from '@components/job-watch-button';
 import PageHeader from '@components/page-header';
 import { useToast } from '@components/toast';
+import { useAutoDeployStore } from '@hooks/use-auto-deploy-store';
 import useJobWatch from '@hooks/use-job-watch';
 import useMount from '@hooks/use-mount';
 import useRequest from '@hooks/use-request';
+import useVaultAuth from '@hooks/use-vault-auth';
 import { getErrorMessage } from '@utils/error-message';
 import { getApplicationName } from '@utils/job';
 import { Check, CircleAlert, Clock3, CloudRain, LoaderCircle, Sprout, X, type LucideIcon } from 'lucide-react';
@@ -35,6 +37,8 @@ export default function BuildPage() {
     const { fetch: fetchBuildJobs, loading: isLoadingBuildJobs } = useRequest(getBuildJobs);
     const { fetch: createBuildJob, loading: isCreatingBuildJob } = useRequest(postBuildJob);
     const { fetch: failBuildJob, loading: isFailingBuildJob } = useRequest(postFailBuildJob);
+    const { user: vaultUser, requireAuth: requireVaultAuth } = useVaultAuth();
+    const { reservations, addReservation, removeReservation } = useAutoDeployStore();
     const [applications, setApplications] = useState<Application[]>([]);
     const [chosenBuildJobSrl, setChosenBuildJobSrl] = useState<number | null>(null);
     const [loadError, setLoadError] = useState('');
@@ -80,14 +84,27 @@ export default function BuildPage() {
         void loadBuildPage();
     });
 
-    const handleCreateBuildJob = async (buildJobSave: BuildJobSave) => {
+    const handleCreateBuildJob = async (buildJobSave: BuildJobSave, shouldAutoDeploy: boolean) => {
+        // 빌드가 끝난 뒤 로그인 때문에 멈추지 않도록 먼저 확인한다
+        if (shouldAutoDeploy && !requireVaultAuth()) {
+            toast.error('자동 배포를 하려면 Vault 로그인이 필요합니다.');
+            return false;
+        }
         try {
-            await createBuildJob({ body: buildJobSave });
+            const { srl, applicationSrl } = await createBuildJob({ body: buildJobSave });
+            if (shouldAutoDeploy) {
+                addReservation({
+                    buildJobSrl: srl,
+                    applicationName: getApplicationName(applicationNamesBySrl, applicationSrl),
+                });
+            }
         } catch (error) {
             toast.error('빌드 작업을 생성하지 못했습니다.', { error: getErrorMessage(error) });
             return false;
         }
-        toast.success('빌드 씨앗을 심었습니다.');
+        toast.success(
+            shouldAutoDeploy ? '빌드 씨앗을 심었습니다. 꽃이 피면 바로 배포합니다.' : '빌드 씨앗을 심었습니다.',
+        );
         setChosenBuildJobSrl(null);
         await loadBuildPage();
         startWatch();
@@ -119,6 +136,10 @@ export default function BuildPage() {
             buildJob={buildJob}
             applicationName={getApplicationName(applicationNamesBySrl, buildJob.applicationSrl)}
             isFailing={isFailingBuildJob}
+            isAutoDeployReserved={reservations.some(({ buildJobSrl }) => buildJobSrl === buildJob.srl)}
+            hasVaultUser={vaultUser !== null}
+            onVaultLogin={requireVaultAuth}
+            onCancelAutoDeploy={() => removeReservation(buildJob.srl)}
             onFail={(buildJobSrl, reason) => void handleFailBuildJob(buildJobSrl, reason)}
         />
     );
@@ -141,6 +162,7 @@ export default function BuildPage() {
                     <BuildForm
                         applications={applications}
                         isCreating={isCreatingBuildJob}
+                        vaultUserName={vaultUser?.name}
                         onCreate={handleCreateBuildJob}
                     />
                 </section>

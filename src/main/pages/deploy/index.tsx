@@ -2,23 +2,22 @@ import { getApplications } from '@apis/app/application.api';
 import type { Application } from '@apis/app/application.model';
 import { getBuildJobs } from '@apis/app/build.api';
 import type { BuildJob } from '@apis/app/build.model';
-import { getDeployJobs, postDeployJob, postFailDeployJob } from '@apis/app/deploy.api';
+import { getDeployJobs, postFailDeployJob } from '@apis/app/deploy.api';
 import type { DeployJob } from '@apis/app/deploy.model';
 import type { JobStatus } from '@apis/app/job.model';
-import { postAppRoleId, postAppSecretId } from '@apis/vault/approle.api';
-import { getTokenHeader } from '@apis/vault/vault.util';
 import JobBed from '@components/job-bed';
 import JobHistory from '@components/job-history';
 import JobWatchButton from '@components/job-watch-button';
 import PageHeader from '@components/page-header';
 import { useToast } from '@components/toast';
+import { useAutoDeployStore } from '@hooks/use-auto-deploy-store';
+import useDeployCreation from '@hooks/use-deploy-creation';
 import useJobWatch from '@hooks/use-job-watch';
 import useMount from '@hooks/use-mount';
 import useRequest from '@hooks/use-request';
 import useVaultAuth from '@hooks/use-vault-auth';
 import { getErrorMessage } from '@utils/error-message';
 import { getApplicationName } from '@utils/job';
-import { isAxiosError } from 'axios';
 import {
     Check,
     CircleAlert,
@@ -31,7 +30,7 @@ import {
     X,
     type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import DeployFlower from './deploy-flower.component';
 import DeployForm from './deploy-form.component';
 import DeployJobDetail from './deploy-job-detail.component';
@@ -59,10 +58,8 @@ export default function DeployPage() {
     const { fetch: fetchBuildJobs, loading: isLoadingBuildJobs } = useRequest(getBuildJobs);
     const { fetch: fetchDeployJobs, loading: isLoadingDeployJobs } = useRequest(getDeployJobs);
     const { fetch: failDeployJob, loading: isFailingDeployJob } = useRequest(postFailDeployJob);
-    const { fetch: fetchRoleId, loading: isFetchingRoleId } = useRequest(postAppRoleId);
-    const { fetch: fetchSecretId, loading: isFetchingSecretId } = useRequest(postAppSecretId);
-    const { fetch: createDeployJob, loading: isCreatingDeployJob } = useRequest(postDeployJob);
-    const { user: vaultUser, requireAuth: requireVaultAuth, clearAuth: clearVaultToken } = useVaultAuth();
+    const { createDeployJob, isAuthenticating, isCreating: isCreatingDeployJob } = useDeployCreation();
+    const { user: vaultUser, requireAuth: requireVaultAuth } = useVaultAuth();
     const [applications, setApplications] = useState<Application[]>([]);
     const [buildJobs, setBuildJobs] = useState<BuildJob[]>([]);
     const [chosenDeployJobSrl, setChosenDeployJobSrl] = useState<number | null>(null);
@@ -114,6 +111,20 @@ export default function DeployPage() {
         void loadDeployPage();
     });
 
+    const showAutoDeployJob = useEffectEvent(async () => {
+        await loadDeployPage();
+        startWatch();
+    });
+
+    // 이 페이지를 보는 동안 자동 배포가 처리되면 새 배포가 바로 보이게 한다
+    useEffect(
+        () =>
+            useAutoDeployStore.subscribe((state, previousState) => {
+                if (state.reservations.length < previousState.reservations.length) void showAutoDeployJob();
+            }),
+        [],
+    );
+
     const handleCreateDeployJob = async (buildJob: BuildJob) => {
         const applicationName = applicationNamesBySrl.get(buildJob.applicationSrl);
         if (!applicationName) {
@@ -127,28 +138,9 @@ export default function DeployPage() {
             return;
         }
 
-        const approleName = `${applicationName}-app`;
         try {
-            const headers = getTokenHeader(authenticatedVaultUser.token);
-            const [roleIdResponse, secretIdResponse] = await Promise.all([
-                fetchRoleId({ path: { approleName }, headers }),
-                fetchSecretId({ path: { approleName }, headers }),
-            ]);
-            const roleId = roleIdResponse.data?.roleId;
-            const secretId = secretIdResponse.wrapInfo?.token;
-            if (typeof roleId !== 'string' || typeof secretId !== 'string') {
-                throw new Error('AppRole 인증 정보 응답 형식이 올바르지 않습니다.');
-            }
-            if (!roleId || !secretId) throw new Error('AppRole 인증 정보를 모두 받아오지 못했습니다.');
-
-            await createDeployJob({
-                body: { buildJobSrl: buildJob.srl, applicationSrl: buildJob.applicationSrl, roleId, secretId },
-            });
+            await createDeployJob({ buildJob, applicationName, vaultToken: authenticatedVaultUser.token });
         } catch (error) {
-            if (isAxiosError(error) && error.response?.status === 401) {
-                clearVaultToken();
-                requireVaultAuth();
-            }
             toast.error('배포 작업을 생성하지 못했습니다.', { error: getErrorMessage(error) });
             return;
         }
@@ -181,7 +173,6 @@ export default function DeployPage() {
     const recentDeployJobs = sortedDeployJobs.slice(0, RECENT_DEPLOY_COUNT);
     const pastDeployJobs = sortedDeployJobs.slice(RECENT_DEPLOY_COUNT);
     const selectedDeployJob = recentDeployJobs.find(({ srl }) => srl === chosenDeployJobSrl) ?? recentDeployJobs[0];
-    const isAuthenticating = isFetchingRoleId || isFetchingSecretId;
 
     const renderDeployJobDetail = (deployJob: DeployJob) => (
         <DeployJobDetail
