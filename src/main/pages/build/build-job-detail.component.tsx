@@ -3,6 +3,7 @@ import JobFailForm from '@components/job-fail-form';
 import JobStatusBadge from '@components/job-status-badge';
 import JobSteps, { type JobStep, type JobStepState } from '@components/job-steps';
 import { isActiveJob } from '@utils/job';
+import { parseServerTimeMillis } from '@utils/server-time';
 import { Download, Flower2, Hammer, PackageCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -45,7 +46,7 @@ function ElapsedTime({ startedAt }: { startedAt: string }) {
         return () => window.clearInterval(interval);
     }, []);
 
-    return <span className="tabular-nums">{formatDuration(nowMs - Date.parse(startedAt))}째</span>;
+    return <span className="tabular-nums">{formatDuration(nowMs - parseServerTimeMillis(startedAt))}째</span>;
 }
 
 export default function BuildJobDetail({
@@ -84,7 +85,7 @@ export default function BuildJobDetail({
                             {startedAt && status === 'PROGRESS' ? (
                                 <ElapsedTime startedAt={startedAt} />
                             ) : startedAt && endedAt ? (
-                                formatDuration(Date.parse(endedAt) - Date.parse(startedAt))
+                                formatDuration(parseServerTimeMillis(endedAt) - parseServerTimeMillis(startedAt))
                             ) : (
                                 '-'
                             )}

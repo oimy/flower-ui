@@ -1,4 +1,5 @@
 import { Session } from '@apis/auth/signin.model';
+import { parseServerTimeMillis } from '@utils/server-time';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -16,7 +17,7 @@ interface SessionState {
 }
 
 function parseExpiredAtMillis(expiredAt: string): number {
-    const parsed = Date.parse(expiredAt);
+    const parsed = parseServerTimeMillis(expiredAt);
     return Number.isNaN(parsed) ? 0 : parsed;
 }
 
