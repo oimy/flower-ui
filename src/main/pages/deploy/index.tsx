@@ -31,10 +31,10 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
-import DeployFlower from './deploy-flower.component';
-import DeployForm from './deploy-form.component';
-import DeployJobDetail from './deploy-job-detail.component';
+import DeployFlower from './components/deploy-flower.component';
+import DeployJobDetail from './components/deploy-job-detail.component';
 import { getRetryMessage } from './deploy-job.util';
+import DeployForm from './form/deploy.form';
 
 const RECENT_DEPLOY_COUNT = 5;
 

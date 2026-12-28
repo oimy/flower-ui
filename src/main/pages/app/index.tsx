@@ -18,8 +18,8 @@ import { isAxiosError } from 'axios';
 import { ArrowDownToLine, CircleAlert, LoaderCircle, Plus, Sprout, Trash2 } from 'lucide-react';
 import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ApplicationForm from './form/application.form';
 import ApplicationDetailPartial from './partials/application-detail.partial';
-import ApplicationFormPartial from './partials/application-form.partial';
 
 interface VaultUserSelection {
     username: string;
@@ -437,7 +437,7 @@ export default function AppPage() {
                                                 </p>
                                             </div>
                                         )}
-                                        <ApplicationFormPartial
+                                        <ApplicationForm
                                             isSubmitting={
                                                 isCreatingApplication ||
                                                 isCreatingVaultApplication ||

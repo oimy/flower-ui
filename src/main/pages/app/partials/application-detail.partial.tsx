@@ -42,7 +42,7 @@ import { type ReactNode, useState } from 'react';
 import ApplicationResourceForm, {
     type ResourceFormInitial,
     type ResourceFormKind,
-} from './application-resource-form.partial';
+} from '../form/application-resource.form';
 import {
     getContainerMaps,
     getJsonRecord,
@@ -57,7 +57,7 @@ import {
     getText,
     getVolumeSourceType,
     isRecord,
-} from './application-resource-form-data';
+} from '../form/application-resource-form-data';
 
 interface ApplicationDetailPartialProps {
     application: ApplicationFetch;

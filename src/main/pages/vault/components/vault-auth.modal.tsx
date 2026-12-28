@@ -1,6 +1,6 @@
 import Modal from '@components/modal';
 import { useVaultTokenStore } from '@hooks/use-vault-token-store';
-import VaultAuthPartial from './vault-auth.partial';
+import VaultAuthPartial from '../partials/vault-auth.partial';
 
 export default function VaultAuthModal() {
     const isOpen = useVaultTokenStore((state) => state.isLoginModalOpen);
