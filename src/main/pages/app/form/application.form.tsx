@@ -3,7 +3,7 @@ import Tooltip from '@components/tooltip';
 import clsx from 'clsx';
 import type { SubmitEvent } from 'react';
 
-interface ApplicationFormPartialProps {
+interface ApplicationFormProps {
     isSubmitting: boolean;
     onCancel: () => void;
     onSubmit: (application: ApplicationCreate) => Promise<void>;
@@ -24,7 +24,7 @@ const INPUT_STYLE = clsx(
     'focus:border-[#8da47e] focus:ring-4 focus:ring-[#e8efe2]',
 );
 
-export default function ApplicationFormPartial({ isSubmitting, onCancel, onSubmit }: ApplicationFormPartialProps) {
+export default function ApplicationForm({ isSubmitting, onCancel, onSubmit }: ApplicationFormProps) {
     const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);

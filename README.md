@@ -53,6 +53,7 @@ npm run dev:mock
 | `/build` | 빌드 작업 생성과 현황 |
 | `/deploy` | 배포 작업 생성과 현황 |
 | `/secret` | Vault 애플리케이션 관리 |
+| `/template` | 웹사이트 의뢰 템플릿 작성 |
 | `/auth/signin` | 로그인 |
 
 ## 구조

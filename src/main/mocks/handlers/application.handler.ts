@@ -47,6 +47,7 @@ function createApplication(application: ApplicationCreate): ApplicationFetch {
                     name: application.name,
                     image: `registry.example.com/${application.namespace}/${application.name}`,
                     imagePullPolicy: 'IF_NOT_PRESENT',
+                    initialized: false,
                     entrypoints: application.entrypoints,
                     args: application.args,
                     resourceMap: {},

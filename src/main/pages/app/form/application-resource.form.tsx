@@ -206,6 +206,21 @@ export default function ApplicationResourceForm({
                 <>
                     {!initial?.container && <Field label="컨테이너 이름" name="name" required />}
                     <Field label="이미지" name="image" defaultValue={initial?.container?.image} required />
+                    <div className="space-y-1">
+                        <label className="flex items-center gap-2 text-sm text-[#52604d]">
+                            <input
+                                type="checkbox"
+                                name="initialized"
+                                defaultChecked={initial?.container?.initialized ?? false}
+                                aria-describedby="initialized-description"
+                                className="h-4 w-4 rounded border-[#dfe7da] accent-[#6f8a61]"
+                            />
+                            초기화 컨테이너(initContainer)로 실행
+                        </label>
+                        <p id="initialized-description" className="text-xs leading-5 text-[#636a5f]">
+                            일반 컨테이너보다 먼저 실행되며, 작업을 마치고 종료되어야 다음 컨테이너가 시작됩니다.
+                        </p>
+                    </div>
                     <TextAreaField
                         label="시작 명령어 (줄마다 하나씩)"
                         name="entrypoints"

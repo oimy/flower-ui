@@ -5,7 +5,7 @@ import JobStatusBadge from '@components/job-status-badge';
 import JobSteps, { type JobStep, type JobStepState } from '@components/job-steps';
 import { isActiveJob } from '@utils/job';
 import { Box, Clock3, Play, RotateCw } from 'lucide-react';
-import { getRetryMessage } from './deploy-job.util';
+import { getRetryMessage } from '../deploy-job.util';
 
 interface DeployJobDetailProps {
     deployJob: DeployJob;

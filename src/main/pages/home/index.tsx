@@ -1,7 +1,7 @@
 import LogoSvg from '@assets/logo.svg?react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { Activity, ArrowUpRight, KeyRound, Rocket, Sprout } from 'lucide-react';
+import { Activity, ArrowUpRight, KeyRound, Leaf, Rocket, Sprout } from 'lucide-react';
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import FirefliesPartial from './partials/fireflies.partial';
@@ -40,6 +40,14 @@ const FLOWER_MENU_ITEMS = [
         icon: KeyRound,
         color: '#78916e',
         positionClass: 'md:right-[5%] md:top-[62%]',
+    },
+    {
+        label: '템플릿 온실',
+        caption: '의뢰 문서 만들기',
+        href: '/template',
+        icon: Leaf,
+        color: '#5f8a80',
+        positionClass: 'md:left-[5%] md:top-[76%]',
     },
 ];
 const MOBILE_VIEWPORT_QUERY = '(max-width: 767px)';

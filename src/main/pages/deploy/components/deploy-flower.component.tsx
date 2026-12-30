@@ -5,7 +5,7 @@ import { getFlowerColors, WILTED_FLOWER_COLORS } from '@utils/flower-color';
 import { isActiveJob } from '@utils/job';
 import gsap from 'gsap';
 import { useRef } from 'react';
-import { getRetryMessage } from './deploy-job.util';
+import { getRetryMessage } from '../deploy-job.util';
 
 interface DeployFlowerProps {
     deployJob: DeployJob;

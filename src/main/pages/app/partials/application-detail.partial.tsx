@@ -42,7 +42,7 @@ import { type ReactNode, useState } from 'react';
 import ApplicationResourceForm, {
     type ResourceFormInitial,
     type ResourceFormKind,
-} from './application-resource-form.partial';
+} from '../form/application-resource.form';
 import {
     getContainerMaps,
     getJsonRecord,
@@ -57,7 +57,7 @@ import {
     getText,
     getVolumeSourceType,
     isRecord,
-} from './application-resource-form-data';
+} from '../form/application-resource-form-data';
 
 interface ApplicationDetailPartialProps {
     application: ApplicationFetch;
@@ -201,6 +201,7 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                     const container = editor.initial?.container;
                     const bodyFields = {
                         image: getText(formData, 'image'),
+                        initialized: formData.get('initialized') === 'on',
                         entrypoints: getLines(formData, 'entrypoints'),
                         args: getLines(formData, 'args'),
                         ...getContainerMaps(formData, container),
@@ -574,6 +575,14 @@ export default function ApplicationDetailPartial({ application, onBack, onRefres
                                                     />
                                                     <div className="mt-4 grid gap-3 border-t border-[#e4e9df] pt-4 sm:grid-cols-2">
                                                         <div className="flex flex-col gap-4">
+                                                            <ContainerValue
+                                                                label="컨테이너 유형"
+                                                                value={
+                                                                    container.initialized
+                                                                        ? '초기화 컨테이너'
+                                                                        : '일반 컨테이너'
+                                                                }
+                                                            />
                                                             <ContainerValue
                                                                 label="이미지 풀 정책"
                                                                 value={container.imagePullPolicy ?? '-'}

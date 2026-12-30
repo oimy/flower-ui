@@ -17,10 +17,10 @@ import { getErrorMessage } from '@utils/error-message';
 import { getApplicationName } from '@utils/job';
 import { Check, CircleAlert, Clock3, CloudRain, LoaderCircle, Sprout, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import BuildForm from './build-form.component';
-import BuildJobDetail from './build-job-detail.component';
 import { formatBuildDate } from './build-job.util';
-import BuildPlant from './build-plant.component';
+import BuildJobDetail from './components/build-job-detail.component';
+import BuildPlant from './components/build-plant.component';
+import BuildForm from './form/build.form';
 
 const RECENT_BUILD_COUNT = 5;
 

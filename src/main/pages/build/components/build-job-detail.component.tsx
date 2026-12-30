@@ -7,7 +7,7 @@ import { parseServerTimeMillis } from '@utils/server-time';
 import { Download, Flower2, Hammer, PackageCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { formatBuildDate, formatDuration } from './build-job.util';
+import { formatBuildDate, formatDuration } from '../build-job.util';
 
 interface BuildJobDetailProps {
     buildJob: BuildJob;
