@@ -80,6 +80,7 @@ export const mockStore: MockStore = {
                         name: 'rose-api',
                         image: 'registry.example.com/garden/rose-api',
                         imagePullPolicy: 'IF_NOT_PRESENT',
+                        initialized: false,
                         entrypoints: ['java'],
                         args: ['-jar', '/app/rose-api.jar'],
                         resourceMap: {
@@ -106,6 +107,7 @@ export const mockStore: MockStore = {
                         name: 'log-agent',
                         image: 'registry.example.com/garden/log-agent:2.1.0',
                         imagePullPolicy: 'ALWAYS',
+                        initialized: false,
                         entrypoints: [],
                         args: ['--config', '/etc/agent/agent.yaml'],
                         resourceMap: { requests: { cpu: '50m', memory: '64Mi' } },
@@ -198,6 +200,7 @@ export const mockStore: MockStore = {
                         name: 'tulip-web',
                         image: 'registry.example.com/garden/tulip-web',
                         imagePullPolicy: 'IF_NOT_PRESENT',
+                        initialized: false,
                         entrypoints: [],
                         args: [],
                         resourceMap: { limits: { cpu: '200m', memory: '128Mi' } },

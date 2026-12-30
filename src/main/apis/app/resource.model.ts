@@ -36,6 +36,7 @@ export interface Container {
     name: string;
     image: string;
     imagePullPolicy?: ImagePullPolicy;
+    initialized: boolean;
     entrypoints: string[];
     args: string[];
     resourceMap: Record<string, unknown>;
@@ -134,6 +135,7 @@ export interface ContainerSave {
     name: string;
     image: string;
     imagePullPolicy: ImagePullPolicy;
+    initialized: boolean;
     entrypoints: string[];
     args: string[];
     resourceMap: Record<string, unknown>;
