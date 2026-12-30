@@ -10,6 +10,7 @@ const AppPage = lazy(() => import('@pages/app'));
 const BuildPage = lazy(() => import('@pages/build'));
 const DeployPage = lazy(() => import('@pages/deploy'));
 const VaultApplicationPage = lazy(() => import('@pages/vault/application'));
+const TemplatePage = lazy(() => import('@pages/template'));
 const SigninPage = lazy(() => import('@pages/signin'));
 const NotFoundPage = lazy(() => import('@pages/error/notfound'));
 
@@ -25,6 +26,7 @@ const PAGE_ROUTES: PageRoute[] = [
     { title: 'Flower - 빌드', path: '/build', page: <BuildPage /> },
     { title: 'Flower - 배포', path: '/deploy', page: <DeployPage /> },
     { title: 'Flower - 시크릿', path: '/secret', page: <VaultApplicationPage /> },
+    { title: 'Flower - 템플릿', path: '/template', page: <TemplatePage /> },
     { title: 'Flower - 로그인', path: '/auth/signin', page: <SigninPage /> },
     { title: '페이지를 찾을 수 없습니다', path: '*', page: <NotFoundPage /> },
 ];
